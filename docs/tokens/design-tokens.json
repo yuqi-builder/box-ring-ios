@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "meta": {
+    "appName": "Box Ring",
+    "version": "1.0.0",
+    "aesthetic": "Tactile Frosted Soft-UI × Glossy Obsidian CTA × Semantic Ambient Mist",
+    "precision": "seconds_only_MM_SS",
+    "digitRollAnimation": false
+  },
+  "color": {
+    "canvas": {
+      "lightSurface": "#ECEEF2",
+      "secondaryTrack": "#E6E8EC",
+      "softPillBg": "#F2F4F8",
+      "divider": "rgba(199, 198, 203, 0.35)"
+    },
+    "surface": {
+      "heroCard": "rgba(255, 255, 255, 0.68)",
+      "pill": "rgba(255, 255, 255, 0.86)",
+      "activeDock": "rgba(255, 255, 255, 0.88)",
+      "sheet": "rgba(255, 255, 255, 0.96)",
+      "innerHighlight": "rgba(255, 255, 255, 0.96)",
+      "border": "rgba(255, 255, 255, 0.92)"
+    },
+    "ink": {
+      "primary": "#191C1F",
+      "secondary": "#46464B",
+      "muted": "#585E6B",
+      "inactiveSegment": "rgba(199, 198, 203, 0.48)",
+      "onDark": "#FFFFFF",
+      "onDarkMuted": "rgba(226, 226, 234, 0.85)"
+    },
+    "obsidianCta": {
+      "gradientTop": "#2E3037",
+      "gradientBottom": "#181A20",
+      "border": "rgba(24, 26, 32, 0.92)",
+      "topHighlight": "rgba(255, 255, 255, 0.24)",
+      "shadowPrimary": "rgba(24, 26, 32, 0.38)",
+      "shadowSecondary": "rgba(24, 26, 32, 0.18)"
+    },
+    "phase": {
+      "ready": {
+        "dot": "#DC3A20",
+        "mistTop": "rgba(220, 226, 236, 0.72)",
+        "mistBottom": "rgba(255, 255, 255, 0.90)"
+      },
+      "prep": {
+        "accent": "#585E6B",
+        "mistTop": "rgba(220, 226, 236, 0.72)",
+        "mistBottom": "rgba(255, 255, 255, 0.90)",
+        "holdRing": "#CBD5E1",
+        "holdWashStart": "rgba(148, 163, 184, 0.36)",
+        "holdWashEnd": "rgba(203, 213, 225, 0.48)"
+      },
+      "work": {
+        "accent": "#0F9D68",
+        "mist": "#B7F0D8",
+        "mistTop": "rgba(183, 240, 216, 0.90)",
+        "mistCenter": "rgba(183, 240, 216, 0.65)",
+        "mistBottom": "rgba(183, 240, 216, 0.50)",
+        "progressStriped": true,
+        "holdRing": "#34D399",
+        "holdWashStart": "rgba(15, 157, 104, 0.44)",
+        "holdWashEnd": "rgba(52, 211, 153, 0.58)"
+      },
+      "final": {
+        "accent": "#D97706",
+        "mist": "#FDE0B6",
+        "mistTop": "rgba(253, 224, 182, 0.92)",
+        "mistCenter": "rgba(253, 224, 182, 0.72)",
+        "mistBottom": "rgba(253, 224, 182, 0.55)",
+        "progressStriped": true,
+        "holdRing": "#FBBF24",
+        "holdWashStart": "rgba(217, 119, 6, 0.46)",
+        "holdWashEnd": "rgba(251, 191, 36, 0.58)"
+      },
+      "rest": {
+        "accent": "#2563EB",
+        "mist": "#C7DCFE",
+        "mistTop": "rgba(199, 220, 254, 0.92)",
+        "mistCenter": "rgba(199, 220, 254, 0.70)",
+        "mistBottom": "rgba(199, 220, 254, 0.52)",
+        "progressStriped": false,
+        "holdRing": "#60A5FA",
+        "holdWashStart": "rgba(37, 99, 235, 0.46)",
+        "holdWashEnd": "rgba(96, 165, 250, 0.58)"
+      },
+      "pausedBadge": {
+        "background": "rgba(217, 119, 6, 0.14)",
+        "text": "#B45309"
+      }
+    }
+  },
+  "typography": {
+    "displayDigits": {
+      "fontFamilyIos": "SF Mono / Red Hat Mono (tabular-nums, slashed-zero)",
+      "fontFamilyAndroid": "Red Hat Mono / JetBrains Mono (fontFeatureSettings='tnum, zero')",
+      "readySizePt": 88,
+      "activeScale": 1.10,
+      "weight": 600,
+      "letterSpacingEm": -0.04,
+      "format": "MM:SS"
+    },
+    "uiSans": {
+      "fontFamilyIos": "SF Pro Display / PingFang SC",
+      "fontFamilyAndroid": "Instrument Sans / Noto Sans SC"
+    }
+  },
+  "layout": {
+    "screenHorizontalPaddingPt": 20,
+    "topBarHeightPt": 44,
+    "stageBottomPaddingReadyPt": 28,
+    "stageBottomPaddingActivePt": 14,
+    "footerHeightReadyPt": 132,
+    "footerHeightActivePt": 70,
+    "heroCardRadiusPt": 28,
+    "settingsCardRadiusPt": 24,
+    "featuredCardRadiusPt": 26,
+    "wheelSheetTopRadiusPt": 30,
+    "wheelRowHeightPt": 52,
+    "activeDock": {
+      "maxWidthPt": 304,
+      "paddingHorizontalPt": 8,
+      "paddingVerticalPt": 6,
+      "gapPt": 8,
+      "sideButtonWidthPt": 76,
+      "sideButtonHeightPt": 40,
+      "centerPauseHeightPt": 58,
+      "centerPauseMinWidthPt": 116
+    }
+  },
+  "motion": {
+    "defaultPreset": "apple_crisp",
+    "presets": {
+      "apple_crisp": {
+        "name": "Apple Crisp",
+        "cssSpring": "cubic-bezier(0.22, 1.0, 0.36, 1)",
+        "cssDockSpring": "cubic-bezier(0.16, 1.07, 0.28, 1)",
+        "dockDurationMs": 480,
+        "morphDurationMs": 440,
+        "sheetDurationMs": 360,
+        "swiftui": { "response": 0.44, "dampingFraction": 0.84 },
+        "compose": { "dampingRatio": 0.84, "stiffness": 360.0 }
+      },
+      "damini_bouncy": {
+        "name": "Damini Bouncy",
+        "cssSpring": "cubic-bezier(0.18, 1.24, 0.32, 1)",
+        "cssDockSpring": "cubic-bezier(0.14, 1.14, 0.28, 1)",
+        "dockDurationMs": 540,
+        "morphDurationMs": 500,
+        "sheetDurationMs": 420,
+        "swiftui": { "response": 0.48, "dampingFraction": 0.72 },
+        "compose": { "dampingRatio": 0.72, "stiffness": 300.0 }
+      },
+      "swiss_snappy": {
+        "name": "Swiss Snappy",
+        "cssSpring": "cubic-bezier(0.16, 1.04, 0.3, 1)",
+        "cssDockSpring": "cubic-bezier(0.12, 1.05, 0.24, 1)",
+        "dockDurationMs": 360,
+        "morphDurationMs": 320,
+        "sheetDurationMs": 280,
+        "swiftui": { "response": 0.30, "dampingFraction": 0.88 },
+        "compose": { "dampingRatio": 0.88, "stiffness": 520.0 }
+      }
+    },
+    "gestures": {
+      "pauseTapDeadzoneMs": 135,
+      "pauseHoldEndTotalMs": 800,
+      "pauseHoldElasticCancelMs": 260,
+      "wheelBackgroundScale": 0.955,
+      "wheelBackgroundBlurPt": 6,
+      "wheelBackgroundOpacity": 0.62,
+      "mistCrossfadeMs": 560,
+      "shockwaveDurationMs": 720,
+      "cardRecoilDurationMs": 380,
+      "cardRecoilPeakScale": 1.018,
+      "finalHeartbeatScale": 1.028,
+      "pausedDigitsOpacityMin": 0.42,
+      "pausedDigitsOpacityMax": 0.62,
+      "roundCardStaggerMs": 45
+    }
+  },
+  "timerRules": {
+    "roundsOptions": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, "infinite"],
+    "workDurationSecondsOptions": [30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 270, 300, 360],
+    "restDurationSecondsOptions": [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180],
+    "prepBufferSecondsOptions": [0, 3, 5, 10, 15],
+    "finalWarningSecondsOptions": [10, 30, 0],
+    "alertVolumeRange": { "min": 0.1, "max": 1.0, "default": 0.85 },
+    "soundStyles": ["bell", "buzzer", "clapper"],
+    "quickRoundTags": ["Warmup", "Jab Only", "Heavy Bag", "Combos", "Defense", "Counter", "Footwork", "Burnout"]
+  },
+  "builtInPresets": [
+    {
+      "id": "heavy_bag",
+      "name": "Heavy Bag",
+      "dot": "#DC3A20",
+      "rounds": 6,
+      "workSeconds": 180,
+      "restSeconds": 60,
+      "customPlan": [
+        { "workSeconds": 120, "restSeconds": 45, "tag": "Warmup", "dot": "#0F9D68" },
+        { "workSeconds": 180, "restSeconds": 60, "tag": "Jab Only", "dot": "#C7C6CB" },
+        { "workSeconds": 180, "restSeconds": 60, "tag": "Heavy Bag", "dot": "#C7C6CB" },
+        { "workSeconds": 180, "restSeconds": 60, "tag": "Defense", "dot": "#C7C6CB" },
+        { "workSeconds": 180, "restSeconds": 60, "tag": "Counter", "dot": "#C7C6CB" },
+        { "workSeconds": 210, "restSeconds": 0, "tag": "Burnout", "dot": "#DC3A20" }
+      ]
+    },
+    { "id": "sparring", "name": "Sparring", "dot": "#0F9D68", "rounds": 8, "workSeconds": 180, "restSeconds": 60, "customPlan": null },
+    { "id": "shadowbox", "name": "Shadowbox", "dot": "#2563EB", "rounds": 4, "workSeconds": 120, "restSeconds": 45, "customPlan": null },
+    { "id": "muay_thai", "name": "Muay Thai", "dot": "#D97706", "rounds": 5, "workSeconds": 180, "restSeconds": 120, "customPlan": null },
+    { "id": "pro_boxing", "name": "Pro Boxing", "dot": "#181A20", "rounds": 12, "workSeconds": 180, "restSeconds": 60, "customPlan": null }
+  ]
+}
