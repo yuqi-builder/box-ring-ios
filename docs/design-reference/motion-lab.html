@@ -1,0 +1,2001 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RING — 1:1 Stitch 视觉 · 炫酷 UE 动效实验室</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Inter", sans-serif;
+    }
+
+    /* Dynamic motion variables controlled by the right-hand UE Tuner */
+    .motion-root {
+      --speed: 1;
+      --spring-ease: cubic-bezier(0.22, 1.12, 0.36, 1);
+      --dock-spring: cubic-bezier(0.16, 1.07, 0.28, 1);
+      --dock-ms: calc(480ms * var(--speed));
+      --morph-ms: calc(460ms * var(--speed));
+      --sheet-ms: calc(380ms * var(--speed));
+      --digit-ms: calc(320ms * var(--speed));
+      --mist-ms: calc(560ms * var(--speed));
+      --detent-ms: calc(110ms * var(--speed));
+    }
+
+    /* Slashed-zero precision display typography (matches Stitch Red Hat Mono) */
+    .font-stitch-mono {
+      font-family: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums slashed-zero;
+      font-feature-settings: "tnum" 1, "zero" 1;
+    }
+
+    /* Exact Stitch Frosted Soft-UI surfaces */
+    .stitch-shell {
+      background-color: #ECEEF2;
+      color: #191C1F;
+    }
+
+    .stitch-pill {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow:
+        0 8px 20px -6px rgba(24, 26, 32, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+    }
+
+    .stitch-hero-card {
+      background: rgba(255, 255, 255, 0.68);
+      backdrop-filter: blur(32px);
+      -webkit-backdrop-filter: blur(32px);
+      box-shadow:
+        0 24px 48px -16px rgba(24, 26, 32, 0.08),
+        0 4px 12px -2px rgba(24, 26, 32, 0.03),
+        inset 0 1px 0 rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.86);
+      transition:
+        box-shadow var(--mist-ms) ease,
+        transform var(--morph-ms) var(--spring-ease),
+        background-color var(--mist-ms) ease;
+    }
+
+    .stitch-obsidian {
+      background: linear-gradient(180deg, #2E3037 0%, #181A20 100%);
+      color: #FFFFFF;
+      box-shadow:
+        0 18px 36px -8px rgba(24, 26, 32, 0.38),
+        0 4px 10px -2px rgba(24, 26, 32, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      border: 1px solid rgba(24, 26, 32, 0.92);
+      transition: transform var(--detent-ms) cubic-bezier(0.2, 0, 0, 1), filter 160ms ease, box-shadow 200ms ease;
+    }
+    .stitch-obsidian:hover {
+      filter: brightness(1.08);
+    }
+    .stitch-obsidian:active {
+      transform: scale(0.965);
+      box-shadow:
+        0 8px 18px -6px rgba(24, 26, 32, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    .stitch-tactile-btn {
+      transition: transform var(--detent-ms) cubic-bezier(0.2, 0, 0, 1), background-color 180ms ease;
+    }
+    .stitch-tactile-btn:active {
+      transform: scale(0.955);
+    }
+
+    /* Living Ambient Mist Orbs (drifting subtly in background) */
+    .mist-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--mist-ms) ease;
+      overflow: hidden;
+    }
+    .mist-layer.active {
+      opacity: 1;
+    }
+    @keyframes mistDriftA {
+      0%, 100% { transform: translate(-50%, 0px) scale(1); }
+      50% { transform: translate(-46%, 14px) scale(1.06); }
+    }
+    @keyframes mistDriftB {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-54%, -46%) scale(1.08); }
+    }
+    .mist-orb-a { animation: mistDriftA 7.5s ease-in-out infinite; }
+    .mist-orb-b { animation: mistDriftB 9s ease-in-out infinite; }
+
+    /* Final 10s subtle breathing pulse */
+    @keyframes finalBreath {
+      0%, 100% { transform: scale(1); }
+      45% { transform: scale(1.028); }
+    }
+    .final-heartbeat {
+      animation: finalBreath 1s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+    }
+
+    /* Paused gentle breathing fade */
+    @keyframes pausedBreath {
+      0%, 100% { opacity: 0.42; }
+      50% { opacity: 0.62; }
+    }
+    .paused-digits {
+      animation: pausedBreath 1.8s ease-in-out infinite;
+    }
+
+    /* Animated diagonal stripe sheen (from Stitch work/final10s) */
+    .stripe-sheen {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.28) 0px,
+        rgba(255, 255, 255, 0.28) 7px,
+        transparent 7px,
+        transparent 14px
+      );
+      background-size: 20px 20px;
+      animation: stripeMove 1s linear infinite;
+    }
+    .stripe-sheen.paused-stripe {
+      animation-play-state: paused;
+    }
+    @keyframes stripeMove {
+      from { background-position: 0 0; }
+      to { background-position: 20px 0; }
+    }
+
+    /* UE #2: Per-Digit Kinetic Mechanical Roll */
+    .digit-slot {
+      position: relative;
+      display: inline-block;
+      width: 0.62em;
+      height: 1.08em;
+      overflow: hidden;
+      vertical-align: top;
+    }
+    .digit-char {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform, opacity, filter;
+    }
+    .digit-enter {
+      animation: digitRollIn var(--digit-ms) var(--spring-ease) forwards;
+    }
+    .digit-exit {
+      animation: digitRollOut var(--digit-ms) cubic-bezier(0.32, 0, 0.67, 0) forwards;
+    }
+    @keyframes digitRollIn {
+      0% { transform: translateY(-58%) scale(0.86); opacity: 0; filter: blur(3px); }
+      100% { transform: translateY(0%) scale(1); opacity: 1; filter: blur(0px); }
+    }
+    @keyframes digitRollOut {
+      0% { transform: translateY(0%) scale(1); opacity: 1; filter: blur(0px); }
+      100% { transform: translateY(58%) scale(0.86); opacity: 0; filter: blur(3px); }
+    }
+
+    /* UE #3: Acoustic Glass Shockwave Ring */
+    @keyframes glassShockwave {
+      0% { transform: scale(0.45); opacity: 0.85; border-width: 3px; }
+      100% { transform: scale(1.95); opacity: 0; border-width: 0.5px; }
+    }
+    .shockwave-ring {
+      position: absolute;
+      width: 210px;
+      height: 210px;
+      border-radius: 9999px;
+      border-style: solid;
+      pointer-events: none;
+      animation: glassShockwave calc(720ms * var(--speed)) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes cardRecoil {
+      0% { transform: scale(1); }
+      35% { transform: scale(1.018); }
+      100% { transform: scale(1); }
+    }
+    .card-recoil {
+      animation: cardRecoil calc(380ms * var(--speed)) var(--spring-ease);
+    }
+
+    /* UE #1: One-Shot Morph transitions */
+    .morph-el {
+      transition:
+        opacity var(--morph-ms) cubic-bezier(0.22, 1, 0.36, 1),
+        transform var(--morph-ms) var(--spring-ease);
+    }
+
+    /* UE #5: Underlying screen depth-of-field blur (matches Stitch _1) + Active bottom contraction */
+    .stage-content-wrap {
+      padding-bottom: 28px;
+      transition:
+        padding-bottom var(--dock-ms) var(--dock-spring),
+        transform var(--sheet-ms) var(--spring-ease),
+        filter var(--sheet-ms) ease,
+        opacity var(--sheet-ms) ease;
+      transform-origin: center top;
+    }
+    .stage-content-wrap.is-active-stage {
+      padding-bottom: 14px;
+    }
+    .stage-content-wrap.sheet-blurred {
+      transform: scale(0.955);
+      filter: blur(6px);
+      opacity: 0.62;
+    }
+
+    /* Unified single-animation downward spring contraction for Bottom Dock */
+    .dock-footer {
+      height: 132px;
+      transition: height var(--dock-ms) var(--dock-spring);
+    }
+    .dock-footer.is-active-dock {
+      height: 70px;
+    }
+    .dock-ready-layer {
+      transition:
+        opacity calc(200ms * var(--speed)) ease-out,
+        transform var(--dock-ms) var(--dock-spring);
+    }
+    .dock-ready-layer.is-hidden {
+      opacity: 0;
+      transform: translateY(18px) scale(0.96);
+      pointer-events: none;
+    }
+    .dock-active-layer {
+      opacity: 0;
+      transform: translateY(-28px);
+      pointer-events: none;
+      transition:
+        opacity calc(240ms * var(--speed)) ease-out,
+        transform var(--dock-ms) var(--dock-spring);
+    }
+    .dock-active-layer.is-active {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    #btnPause.stitch-obsidian:active {
+      transform: none;
+    }
+
+    /* Sheets & Drill-down transitions */
+    .sheet-scrim {
+      transition: opacity var(--sheet-ms) ease;
+    }
+    .sheet-drawer {
+      transition: transform var(--sheet-ms) var(--spring-ease);
+    }
+    .full-drawer {
+      transition: transform var(--morph-ms) var(--spring-ease), opacity calc(240ms * var(--speed)) ease;
+    }
+
+    /* UE #7: Staggered Per-Round Cards */
+    @keyframes cardCascadeIn {
+      0% { opacity: 0; transform: translateY(22px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .cascade-card {
+      opacity: 0;
+      animation: cardCascadeIn calc(380ms * var(--speed)) var(--spring-ease) forwards;
+    }
+
+    /* Native-feel Vertical Wheel Scroller (matches Stitch _1) */
+    .wheel-viewport {
+      position: relative;
+      height: 240px;
+      overflow: hidden;
+      mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%);
+    }
+    .wheel-scroller {
+      height: 100%;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      cursor: grab;
+      padding-top: 94px;
+      padding-bottom: 94px;
+    }
+    .wheel-scroller:active { cursor: grabbing; }
+    .wheel-scroller::-webkit-scrollbar { display: none; }
+    .wheel-row {
+      height: 52px;
+      scroll-snap-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 140ms ease, opacity 140ms ease, color 140ms ease;
+    }
+
+    /* Device Frame */
+    .phone-viewport {
+      width: 386px;
+      height: 816px;
+      border-radius: 46px;
+      box-shadow:
+        0 34px 80px -18px rgba(15, 23, 42, 0.28),
+        0 0 0 1px rgba(148, 163, 184, 0.28);
+      overflow: hidden;
+      position: relative;
+    }
+    @media (max-width: 440px) {
+      .phone-viewport {
+        width: 100%;
+        max-width: 386px;
+        height: 760px;
+        border-radius: 36px;
+      }
+    }
+
+    /* Clean scrollbar */
+    .clean-scroll::-webkit-scrollbar { width: 4px; }
+    .clean-scroll::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.28); border-radius: 999px; }
+
+    /* Haptic Waveform Bars */
+    .haptic-bar {
+      transition: height 110ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+    }
+
+    /* Custom slider */
+    input[type="range"].stitch-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].stitch-slider::-webkit-slider-runnable-track {
+      height: 7px;
+      border-radius: 999px;
+      background: #E0E2E6;
+    }
+    input[type="range"].stitch-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: #181A20;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(24, 26, 32, 0.28);
+      margin-top: -6.5px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen m-0 p-3 sm:p-5">
+  <div id="motionRoot" class="motion-root max-w-6xl mx-auto space-y-4">
+
+    <!-- Top Studio Header -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-b from-[#2E3037] to-[#181A20] text-white flex items-center justify-center font-bold text-sm shadow">R</div>
+        <div>
+          <div class="font-semibold text-sm flex items-center gap-2">
+            <span>RING · 1:1 Stitch 视觉 × 炫酷 UE 动效实验室</span>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-medium">7 屏全动效串联</span>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            严格还原你的 7 屏 Stitch 柔光磨砂视觉 · 配合右侧「慢放审帧」与「弹簧调音台」逐帧打磨每一处手感
+          </div>
+        </div>
+      </div>
+
+      <!-- Slow-Mo Speed Switcher -->
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-[var(--muted-foreground)] hidden sm:inline">审帧倍速：</span>
+        <div class="inline-flex rounded-xl bg-[var(--secondary)] p-1 gap-1" id="speedGroup">
+          <button data-speed="1" class="speed-btn px-2.5 py-1 rounded-lg font-semibold transition">1.0× 正常</button>
+          <button data-speed="2" class="speed-btn px-2.5 py-1 rounded-lg font-semibold transition">0.5× 慢放</button>
+          <button data-speed="4" class="speed-btn px-2.5 py-1 rounded-lg font-semibold transition">0.25× 逐帧</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Studio Layout: Left = 1:1 Stitch Interactive Phone | Right = UE Motion Tuner & Triggers -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- ==================== LEFT: 1:1 STITCH PHONE STAGE ==================== -->
+      <div class="lg:col-span-7 flex justify-center">
+        <div id="phoneViewport" class="phone-viewport stitch-shell">
+
+          <!-- 4 Layered Ambient Mist Canvases (Crossfade smoothly at 560ms) -->
+          <!-- Ready Pearl Mist -->
+          <div id="mistReady" class="mist-layer active">
+            <div class="mist-orb-a absolute -top-24 left-1/2 w-80 h-80 rounded-full blur-3xl" style="background: rgba(247,249,253,0.92);"></div>
+            <div class="mist-orb-b absolute top-1/3 left-1/2 w-72 h-72 rounded-full blur-3xl" style="background: rgba(255,255,255,0.72);"></div>
+            <div class="absolute -bottom-16 left-1/2 -translate-x-1/2 w-96 h-48 rounded-full blur-3xl" style="background: rgba(216,218,222,0.45);"></div>
+          </div>
+
+          <!-- Work Emerald Mist (#B7F0D8) -->
+          <div id="mistWork" class="mist-layer">
+            <div class="mist-orb-a absolute -top-20 left-1/2 w-96 h-96 rounded-full blur-3xl" style="background: rgba(183,240,216,0.88);"></div>
+            <div class="mist-orb-b absolute top-1/2 left-1/2 w-80 h-80 rounded-full blur-3xl" style="background: rgba(183,240,216,0.65);"></div>
+            <div class="absolute -bottom-16 left-1/2 -translate-x-1/2 w-96 h-56 rounded-full blur-3xl" style="background: rgba(183,240,216,0.52);"></div>
+          </div>
+
+          <!-- Final 10s Amber Mist (#FDE0B6) -->
+          <div id="mistFinal" class="mist-layer">
+            <div class="mist-orb-a absolute -top-20 left-1/2 w-96 h-96 rounded-full blur-3xl" style="background: rgba(253,224,182,0.92);"></div>
+            <div class="mist-orb-b absolute top-1/2 left-1/2 w-80 h-80 rounded-full blur-3xl" style="background: rgba(253,224,182,0.68);"></div>
+            <div class="absolute -bottom-16 left-1/2 -translate-x-1/2 w-96 h-56 rounded-full blur-3xl" style="background: rgba(253,224,182,0.52);"></div>
+          </div>
+
+          <!-- Rest Glacier Blue Mist (#C7DCFE) -->
+          <div id="mistRest" class="mist-layer">
+            <div class="mist-orb-a absolute -top-20 left-1/2 w-96 h-96 rounded-full blur-3xl" style="background: rgba(199,220,254,0.92);"></div>
+            <div class="mist-orb-b absolute top-1/2 left-1/2 w-80 h-80 rounded-full blur-3xl" style="background: rgba(199,220,254,0.7);"></div>
+            <div class="absolute -bottom-16 left-1/2 -translate-x-1/2 w-96 h-56 rounded-full blur-3xl" style="background: rgba(199,220,254,0.52);"></div>
+          </div>
+
+          <!-- Glass Acoustic Shockwave Overlay -->
+          <div id="shockwaveLayer" class="absolute inset-0 pointer-events-none z-20 flex items-center justify-center overflow-hidden"></div>
+
+          <!-- ==================== MAIN STAGE CONTENT (Blurs & Scales on Wheel Sheet!) ==================== -->
+          <div id="stageContent" class="stage-content-wrap relative z-10 w-full h-full flex flex-col justify-between px-5 pt-7">
+
+            <!-- 1. TOP BAR (Morphs cleanly between Ready [Preset + Settings] and Active [Centered R01 / 06]) -->
+            <header class="relative h-11 flex items-center justify-between z-20">
+              <!-- Ready Left: Preset Capsule -->
+              <div id="readyTopLeft" class="morph-el relative">
+                <button id="btnPreset" class="stitch-pill stitch-tactile-btn inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-[#191C1F]">
+                  <span id="presetDot" class="w-2 h-2 rounded-full shrink-0" style="background:#DC3A20;"></span>
+                  <span id="presetLabel">Heavy Bag</span>
+                  <svg id="presetChevron" class="w-4 h-4 text-[#46464B] transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+
+                <!-- Floating Frosted Preset Menu (Matches Stitch _4) -->
+                <div id="presetMenu" class="hidden absolute left-0 mt-2 w-52 rounded-2xl p-1.5 z-30 origin-top-left transition-all duration-200 opacity-0 scale-95" style="background: rgba(255,255,255,0.96); backdrop-filter: blur(24px); box-shadow: 0 20px 44px -10px rgba(24,26,32,0.18), inset 0 1px 0 #fff; border: 1px solid #fff;">
+                  <div id="presetListWrap" class="space-y-0.5"></div>
+                </div>
+              </div>
+
+              <!-- Active Center: Round Progress Capsule (R01 / 06) -->
+              <div id="activeTopCenter" class="morph-el absolute left-1/2 -translate-x-1/2 opacity-0 -translate-y-3 pointer-events-none">
+                <div class="stitch-pill inline-flex items-center gap-2 rounded-full px-5 py-2.5">
+                  <span id="activeTopDot" class="w-2 h-2 rounded-full shrink-0 transition-colors duration-300" style="background:#0F9D68;"></span>
+                  <span id="activeTopRound" class="font-stitch-mono text-sm font-semibold text-[#191C1F]">R01 / 06</span>
+                </div>
+              </div>
+
+              <!-- Ready Right: SINGLE Settings Button -->
+              <div id="readyTopRight" class="morph-el">
+                <button id="btnSettings" aria-label="设置" class="stitch-pill stitch-tactile-btn w-11 h-11 rounded-full inline-flex items-center justify-center text-[#191C1F]">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="currentColor"/><circle cx="15" cy="17" r="2.2" fill="currentColor"/></svg>
+                </button>
+              </div>
+            </header>
+
+            <!-- 2. HERO FROSTED GLASS COUNTDOWN CARD (65%+ vertical dominance, One-Shot Morph Container!) -->
+            <main class="relative z-10 flex-1 flex flex-col py-4 min-h-0">
+              <section id="heroCard" class="stitch-hero-card flex-1 w-full rounded-[28px] px-5 py-6 flex flex-col justify-between relative overflow-hidden cursor-pointer">
+
+                <!-- Top Row Inside Card: Active Phase Pill (Top-Left: ● WORK · WARMUP) -->
+                <div class="h-8 flex items-center justify-between">
+                  <div id="activePhasePill" class="morph-el opacity-0 -translate-x-3 pointer-events-none inline-flex items-center gap-2 px-3 py-1.5 rounded-full" style="background: rgba(255,255,255,0.92); box-shadow: 0 2px 10px rgba(24,26,32,0.05), inset 0 1px 0 #fff;">
+                    <span id="activePhaseDot" class="w-2 h-2 rounded-full shrink-0 transition-colors duration-300" style="background:#0F9D68;"></span>
+                    <span id="activePhaseText" class="text-xs font-semibold text-[#46464B] tracking-wider uppercase">WORK · WARMUP</span>
+                  </div>
+
+                  <span id="pausedChip" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold tracking-wider uppercase" style="background: rgba(217,119,6,0.14); color: #B45309;">
+                    PAUSED
+                  </span>
+                </div>
+
+                <!-- Center Stage: Ready Pill + Colossal Rolling Digits + Ready 6-Dash Timeline -->
+                <div class="flex-1 flex flex-col items-center justify-center gap-6 relative">
+                  <!-- Ready Status Pill (Fades cleanly out on Start) -->
+                  <div id="readyStatusPill" class="morph-el inline-flex items-center gap-2 px-3 py-1 rounded-full" style="background: rgba(236,238,242,0.85); box-shadow: inset 0 1px 2px rgba(24,26,32,0.06);">
+                    <span class="w-1.5 h-1.5 rounded-full" style="background:#DC3A20;"></span>
+                    <span id="readyStatusText" class="text-xs font-semibold text-[#46464B] tracking-wider">第 1 回合 · 就绪</span>
+                  </div>
+
+                  <!-- UE #2: PER-DIGIT KINETIC ROLLING DISPLAY (Pure MM:SS, Slashed Zero) -->
+                  <div id="digitStage" class="font-stitch-mono font-semibold text-[#191C1F] tracking-[-0.04em] leading-none flex items-center justify-center transition-transform duration-300" style="font-size: 88px;">
+                    <span class="digit-slot" id="slotM1"><span class="digit-char">0</span></span>
+                    <span class="digit-slot" id="slotM2"><span class="digit-char">3</span></span>
+                    <span class="inline-block px-0.5 -translate-y-[0.04em]">:</span>
+                    <span class="digit-slot" id="slotS1"><span class="digit-char">0</span></span>
+                    <span class="digit-slot" id="slotS2"><span class="digit-char">0</span></span>
+                  </div>
+
+                  <!-- Ready 6-Dash Segment Bar (Matches Stitch _4) -->
+                  <div id="readyDashBar" class="morph-el w-full max-w-[216px] flex items-center gap-1.5 pt-1"></div>
+                </div>
+
+                <!-- Bottom Row Inside Card: Active Progress Bar + Rest NEXT Pill (Matches Stitch work/final10s/rest) -->
+                <div id="activeCardFooter" class="morph-el opacity-0 translate-y-4 pointer-events-none w-full flex flex-col items-center gap-3.5 min-h-[20px]">
+                  <!-- Frosted Progress Track -->
+                  <div class="w-full h-3.5 rounded-full p-0.5 overflow-hidden" style="background: rgba(230,232,236,0.88); box-shadow: inset 0 1px 3px rgba(24,26,32,0.1);">
+                    <div id="progressFill" class="h-full rounded-full stripe-sheen transition-colors duration-400" style="width: 100%; background-color: #0F9D68; box-shadow: 0 1px 4px rgba(15,157,104,0.35), inset 0 1px 0 rgba(255,255,255,0.4);"></div>
+                  </div>
+
+                  <!-- Rest Only: NEXT Round Preview Pill (Matches Stitch rest) -->
+                  <div id="restNextPill" class="hidden inline-flex items-center justify-center px-3.5 py-1.5 rounded-full morph-el" style="background: rgba(236,238,242,0.9); box-shadow: inset 0 1px 2px rgba(24,26,32,0.05);">
+                    <span id="restNextText" class="font-stitch-mono text-xs font-semibold text-[#46464B] tracking-wide">NEXT · R02 JAB ONLY · 3:00</span>
+                  </div>
+                </div>
+
+                <!-- Complete State Overlay inside Card -->
+                <div id="completeOverlay" class="hidden absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center gap-4" style="background: rgba(255,255,255,0.88); backdrop-filter: blur(20px);">
+                  <div class="w-12 h-12 rounded-full bg-emerald-500/15 text-[#0F9D68] flex items-center justify-center text-xl font-bold">✓</div>
+                  <div>
+                    <div class="text-xl font-bold text-[#191C1F]">全部回合完成</div>
+                    <div id="completeMeta" class="font-stitch-mono text-xs text-[#585E6B] mt-1">6 回合 · 总计 22:30</div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2.5 w-full mt-2">
+                    <button id="btnDoneHome" class="stitch-pill stitch-tactile-btn py-3.5 rounded-full text-sm font-semibold text-[#191C1F]">返回首页</button>
+                    <button id="btnRepeatAll" class="stitch-obsidian py-3.5 rounded-full text-sm font-semibold">再来一组</button>
+                  </div>
+                </div>
+              </section>
+            </main>
+
+            <!-- 3. BOTTOM CONTROL ZONE (Unified fast-in slow-out spring contraction; side buttons shrink while Pause stays full-size) -->
+            <footer id="bottomFooter" class="dock-footer relative z-20">
+
+              <!-- READY CONTROLS -->
+              <div id="readyFooterZone" class="dock-ready-layer absolute inset-0 flex flex-col justify-end gap-3.5">
+                <div class="grid grid-cols-3 gap-3">
+                  <button data-wheel="rounds" class="wheel-trigger stitch-pill stitch-tactile-btn rounded-full py-2.5 px-3 flex flex-col items-center justify-center gap-0.5">
+                    <span class="text-xs font-semibold text-[#585E6B]">回合</span>
+                    <span id="valRounds" class="font-stitch-mono text-base font-semibold text-[#191C1F]">6</span>
+                  </button>
+                  <button data-wheel="work" class="wheel-trigger stitch-pill stitch-tactile-btn rounded-full py-2.5 px-3 flex flex-col items-center justify-center gap-0.5">
+                    <span class="text-xs font-semibold text-[#585E6B]">训练</span>
+                    <span id="valWork" class="font-stitch-mono text-base font-semibold text-[#191C1F]">3:00</span>
+                  </button>
+                  <button data-wheel="rest" class="wheel-trigger stitch-pill stitch-tactile-btn rounded-full py-2.5 px-3 flex flex-col items-center justify-center gap-0.5">
+                    <span class="text-xs font-semibold text-[#585E6B]">休息</span>
+                    <span id="valRest" class="font-stitch-mono text-base font-semibold text-[#191C1F]">1:00</span>
+                  </button>
+                </div>
+
+                <button id="btnStart" class="stitch-obsidian w-full py-4 rounded-full text-[15px] font-semibold tracking-wide flex items-center justify-center">
+                  开始回合
+                </button>
+              </div>
+
+              <!-- ACTIVE CONTROLS (Contracted floating frosted dock: shrunk side buttons + full-size Pause/Hold-to-End center) -->
+              <div id="activeFooterZone" class="dock-active-layer absolute inset-0 flex items-end justify-center">
+                <div class="w-full max-w-[304px] rounded-full px-2 py-1.5 flex items-center justify-between gap-2" style="background: rgba(255,255,255,0.88); backdrop-filter: blur(28px); box-shadow: 0 18px 36px -12px rgba(24,26,32,0.13), inset 0 1px 0 rgba(255,255,255,0.96); border: 1px solid rgba(255,255,255,0.92);">
+                  <!-- Restart (Shrunk compact pill) -->
+                  <button id="btnRedo" class="stitch-tactile-btn w-[76px] h-[40px] rounded-full flex items-center justify-center gap-1 text-[#191C1F] shrink-0" style="background: rgba(242,244,248,0.88);">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                    <span class="text-[11px] font-semibold">重来</span>
+                  </button>
+
+                  <!-- Center Glossy Obsidian Pause/Play (Full-size unshrunk · Tap = Pause/Resume, Hold 0.8s = End & Reset) -->
+                  <button id="btnPause" aria-label="暂停或长按结束" class="stitch-obsidian flex-1 h-[58px] min-h-[58px] rounded-full flex items-center justify-center relative overflow-hidden touch-none select-none">
+                    <!-- Phase-adaptive inner charge fill while long-pressing -->
+                    <span id="pauseHoldFill" class="absolute inset-0 origin-left scale-x-0 pointer-events-none" style="background: linear-gradient(90deg, rgba(15,157,104,0.44), rgba(52,211,153,0.58));"></span>
+                    <!-- Perimeter pill SVG charge stroke -->
+                    <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 120 58" preserveAspectRatio="none">
+                      <rect id="pauseHoldRing" x="1.5" y="1.5" width="117" height="55" rx="27.5" ry="27.5" fill="none" stroke="#34D399" stroke-width="2.8" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" />
+                    </svg>
+                    <!-- Morphing Pause / Play / Hold-Stop icons -->
+                    <svg id="iconPauseSvg" class="w-6 h-6 relative z-10 transition-all duration-200" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.4"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4"/></svg>
+                    <svg id="iconPlaySvg" class="w-6 h-6 absolute z-10 transition-all duration-200 opacity-0 scale-50" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5L8 5.5z"/></svg>
+                    <svg id="iconStopSvg" class="w-5 h-5 absolute z-10 transition-all duration-150 opacity-0 scale-50" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>
+                  </button>
+
+                  <!-- Skip (Shrunk compact pill) -->
+                  <button id="btnSkip" class="stitch-tactile-btn w-[76px] h-[40px] rounded-full flex items-center justify-center gap-1 text-[#191C1F] shrink-0" style="background: rgba(242,244,248,0.88);">
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 5 14 12 5 19 5 5" fill="currentColor"/><line x1="18" y1="5" x2="18" y2="19"/></svg>
+                    <span class="text-[11px] font-semibold">跳过</span>
+                  </button>
+                </div>
+              </div>
+            </footer>
+          </div>
+
+          <!-- ==================== SCREEN _1: DECOUPLED WHEEL PICKER SHEET ==================== -->
+          <div id="wheelModal" class="hidden absolute inset-0 z-30">
+            <div id="wheelScrim" class="sheet-scrim absolute inset-0 bg-[#191C1F]/15 opacity-0"></div>
+            <section id="wheelDrawer" class="sheet-drawer absolute bottom-0 left-0 right-0 rounded-t-[30px] px-5 pt-3 pb-7 translate-y-full flex flex-col gap-5" style="background: rgba(255,255,255,0.96); backdrop-filter: blur(32px); box-shadow: 0 -24px 56px -12px rgba(24,26,32,0.16), inset 0 1px 0 #fff; border-top: 1px solid #fff;">
+              <div class="w-10 h-1 rounded-full bg-[#C7C6CB]/65 mx-auto"></div>
+
+              <div class="flex items-center justify-between">
+                <h2 id="wheelTitle" class="text-xl font-semibold text-[#191C1F] tracking-tight">选择训练时长</h2>
+                <button id="btnWheelDone" class="stitch-obsidian px-5 py-2 rounded-full text-xs font-semibold">完成</button>
+              </div>
+
+              <div class="wheel-viewport">
+                <!-- Soft Centered Selection Frame (Matches Stitch _1) -->
+                <div class="pointer-events-none absolute left-1 right-1 top-1/2 -translate-y-1/2 h-[52px] rounded-2xl" style="background: rgba(242,244,248,0.92); box-shadow: 0 4px 16px -4px rgba(24,26,32,0.06), inset 0 1px 0 rgba(255,255,255,0.95); border: 1px solid rgba(199,198,203,0.35);"></div>
+                <div id="wheelScroller" class="wheel-scroller"></div>
+              </div>
+            </section>
+          </div>
+
+          <!-- ==================== SCREEN _2: SETTINGS FULL DRAWER ==================== -->
+          <div id="settingsModal" class="hidden absolute inset-0 z-40">
+            <div id="settingsDrawer" class="full-drawer absolute inset-0 bg-[#ECEEF2] text-[#191C1F] flex flex-col px-5 pt-7 pb-6 translate-y-full overflow-y-auto clean-scroll gap-4">
+              <header class="flex items-center justify-between pt-1 shrink-0">
+                <h1 class="text-2xl font-bold tracking-tight">设置</h1>
+                <button id="btnCloseSettings" class="stitch-pill stitch-tactile-btn w-11 h-11 rounded-full inline-flex items-center justify-center text-[#191C1F]">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+              </header>
+
+              <!-- Featured Dark Guide Card: Single-Round Orchestration -->
+              <button id="btnOpenRoundsPlan" class="stitch-obsidian w-full text-left rounded-[26px] p-5 shrink-0">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="space-y-1">
+                    <div class="inline-flex items-center gap-2">
+                      <span class="w-2 h-2 rounded-full" style="background:#DC3A20;"></span>
+                      <span class="text-lg font-semibold">单回合差异化编排</span>
+                    </div>
+                    <p id="settingsPlanSub" class="text-xs text-[#E2E2EA]/85">已启用 · 6 回合独立时长与主题</p>
+                  </div>
+                  <svg class="w-5 h-5 text-[#E2E2EA]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+              </button>
+
+              <!-- Prep Buffer Card -->
+              <section class="stitch-pill rounded-[24px] p-4 space-y-3 shrink-0">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-semibold">准备缓冲时长</span>
+                  <span id="prepReadout" class="font-stitch-mono text-xs text-[#585E6B]">5s</span>
+                </div>
+                <div class="grid grid-cols-5 gap-1 p-1 rounded-full" style="background: rgba(236,238,242,0.9); box-shadow: inset 0 1px 2px rgba(24,26,32,0.06);" id="prepBtnGroup">
+                  <button data-prep="0" class="prep-chip rounded-full py-2 text-xs font-semibold transition">关闭</button>
+                  <button data-prep="3" class="prep-chip rounded-full py-2 font-stitch-mono text-xs font-semibold transition">3s</button>
+                  <button data-prep="5" class="prep-chip rounded-full py-2 font-stitch-mono text-xs font-semibold transition">5s</button>
+                  <button data-prep="10" class="prep-chip rounded-full py-2 font-stitch-mono text-xs font-semibold transition">10s</button>
+                  <button data-prep="15" class="prep-chip rounded-full py-2 font-stitch-mono text-xs font-semibold transition">15s</button>
+                </div>
+              </section>
+
+              <!-- Audio & Independent Bell Volume Card -->
+              <section class="stitch-pill rounded-[24px] p-4 space-y-3.5 shrink-0">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="text-sm font-semibold">独立提示音音量</div>
+                    <div id="volReadout" class="font-stitch-mono text-xs text-[#585E6B]">85%</div>
+                  </div>
+                  <button id="btnPreviewBell" class="stitch-tactile-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-[#191C1F]" style="background:#F2F4F8; border:1px solid rgba(199,198,203,0.45);">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    <span>试听铜铃</span>
+                  </button>
+                </div>
+                <input id="volSlider" type="range" min="10" max="100" value="85" class="stitch-slider w-full" />
+                <div class="pt-2 border-t border-[#C7C6CB]/35 space-y-2">
+                  <div class="text-xs font-medium text-[#585E6B]">音效风格</div>
+                  <div class="grid grid-cols-3 gap-2" id="soundStyleGroup">
+                    <button data-sound="bell" class="snd-chip rounded-full py-2 text-xs font-semibold transition">经典铜铃</button>
+                    <button data-sound="buzzer" class="snd-chip rounded-full py-2 text-xs font-semibold transition">电子蜂鸣</button>
+                    <button data-sound="clapper" class="snd-chip rounded-full py-2 text-xs font-semibold transition">拍板提示</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Smart Ducking & Silent Bypass -->
+              <section class="stitch-pill rounded-[24px] p-4 divide-y divide-[#C7C6CB]/35 shrink-0">
+                <div class="flex items-center justify-between pb-3">
+                  <div>
+                    <div class="text-sm font-semibold">音乐智能压低</div>
+                    <div class="text-xs text-[#585E6B]">Smart Ducking · 响铃时自动降音</div>
+                  </div>
+                  <button data-toggle="ducking" class="ios-switch relative inline-flex h-7 w-12 items-center rounded-full p-0.5 transition-colors bg-[#181A20]">
+                    <span class="switch-knob inline-block h-6 w-6 rounded-full bg-white shadow transition-transform translate-x-5"></span>
+                  </button>
+                </div>
+                <div class="flex items-center justify-between pt-3">
+                  <div>
+                    <div class="text-sm font-semibold">静音键穿透</div>
+                    <div class="text-xs text-[#585E6B]">侧边静音状态下仍播放回合铃声</div>
+                  </div>
+                  <button data-toggle="silentBypass" class="ios-switch relative inline-flex h-7 w-12 items-center rounded-full p-0.5 transition-colors bg-[#181A20]">
+                    <span class="switch-knob inline-block h-6 w-6 rounded-full bg-white shadow transition-transform translate-x-5"></span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Final Warning & Glove Mode -->
+              <section class="stitch-pill rounded-[24px] p-4 divide-y divide-[#C7C6CB]/35 shrink-0">
+                <div class="flex items-center justify-between pb-3">
+                  <div>
+                    <div class="text-sm font-semibold">尾声警示节点</div>
+                    <div class="text-xs text-[#585E6B]">回合结束前触发拍板提示与琥珀光雾</div>
+                  </div>
+                  <button id="btnWarnCycle" class="stitch-tactile-btn px-3 py-1 rounded-full bg-[#ECEEF2] font-stitch-mono text-xs font-semibold text-[#191C1F]">10s</button>
+                </div>
+                <div class="flex items-center justify-between pt-3">
+                  <div>
+                    <div class="text-sm font-semibold">戴拳套操控模式</div>
+                    <div class="text-xs text-[#585E6B]">放大暂停热区 · 长按暂停键 0.8s 结束并重置</div>
+                  </div>
+                  <button data-toggle="gloveMode" class="ios-switch relative inline-flex h-7 w-12 items-center rounded-full p-0.5 transition-colors bg-[#181A20]">
+                    <span class="switch-knob inline-block h-6 w-6 rounded-full bg-white shadow transition-transform translate-x-5"></span>
+                  </button>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <!-- ==================== SCREEN _3: PER-ROUND ORCHESTRATION (Staggered Cascade) ==================== -->
+          <div id="roundsModal" class="hidden absolute inset-0 z-50">
+            <div id="roundsDrawer" class="full-drawer absolute inset-0 bg-[#ECEEF2] text-[#191C1F] flex flex-col px-5 pt-7 pb-6 translate-x-full">
+              <header class="flex items-center justify-between pt-1 pb-3 shrink-0">
+                <button id="btnRoundsBack" class="stitch-pill stitch-tactile-btn inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold text-[#191C1F]">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                  <span>设置</span>
+                </button>
+                <h1 class="text-lg font-bold tracking-tight">单回合编排</h1>
+                <button id="btnRoundsSave" class="stitch-obsidian px-4 py-2 rounded-full text-xs font-semibold">保存</button>
+              </header>
+
+              <div class="flex items-center justify-between px-1 pb-3 text-xs shrink-0">
+                <span id="roundsSummaryLeft" class="text-[#585E6B]">共 6 回合 · 独立训练/休息与主题</span>
+                <span id="roundsSummaryTotal" class="font-stitch-mono font-semibold text-[#191C1F]">总计 22:30</span>
+              </div>
+
+              <div id="roundsCardContainer" class="flex-1 overflow-y-auto clean-scroll space-y-3 pb-4 pr-0.5"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ==================== RIGHT: UE MOTION TUNER & CHOREOGRAPHY LAB ==================== -->
+      <div class="lg:col-span-5 space-y-4">
+
+        <!-- 1. Live Spring Physics Preset Selector -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-sm">🎛️ UE 弹簧物理调音台</h2>
+            <span id="activePhysicsBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] font-mono">Apple Crisp</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            切不同物理手感，再配合上方 <strong>0.5× / 0.25× 慢放</strong> 点击左侧 <strong>开始回合</strong>、<strong>滚轮</strong>、<strong>设置</strong>，直观对比哪种动效最像你心中的降维打击：
+          </p>
+          <div class="grid grid-cols-3 gap-2 text-xs" id="physicsGroup">
+            <button data-physics="apple" class="phys-btn p-2.5 rounded-xl border text-left transition">
+              <div class="font-semibold">苹果丝滑</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">克制 · 零多余晃动</div>
+            </button>
+            <button data-physics="damini" class="phys-btn p-2.5 rounded-xl border text-left transition">
+              <div class="font-semibold">Damini Q弹</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">微过冲 · 极上瘾</div>
+            </button>
+            <button data-physics="snappy" class="phys-btn p-2.5 rounded-xl border text-left transition">
+              <div class="font-semibold">瑞士精密</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">干脆 · 硬件瞬态</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. One-Click UE Choreography Demo Triggers -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-sm">✨ 7 大动效一键检阅</h2>
+            <span id="audioBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)]">点击任意项激活音效</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <button id="demoMorphStart" class="px-3 py-2.5 rounded-xl bg-[var(--secondary)] hover:opacity-90 font-semibold text-left flex items-center gap-2 transition">
+              <span>🟢</span><span>① 一镜到底开练</span>
+            </button>
+            <button id="demoJumpFinal" class="px-3 py-2.5 rounded-xl bg-[var(--secondary)] hover:opacity-90 font-semibold text-left flex items-center gap-2 transition">
+              <span>🟠</span><span>② 快进触发 10s 琥珀</span>
+            </button>
+            <button id="demoJumpRest" class="px-3 py-2.5 rounded-xl bg-[var(--secondary)] hover:opacity-90 font-semibold text-left flex items-center gap-2 transition">
+              <span>🔵</span><span>③ 切入冰川蓝休息</span>
+            </button>
+            <button id="demoShockwave" class="px-3 py-2.5 rounded-xl bg-[var(--secondary)] hover:opacity-90 font-semibold text-left flex items-center gap-2 transition">
+              <span>🔔</span><span>④ 铜铃玻璃冲击波</span>
+            </button>
+            <button id="demoSpotify" class="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-semibold text-left flex items-center gap-2 transition">
+              <span>🎵</span><span id="spotifyLabel">⑤ 模拟 Spotify 压低</span>
+            </button>
+            <button id="demoStagger" class="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] font-semibold text-left flex items-center gap-2 transition">
+              <span>⚡</span><span>⑥ 回合卡片交错进场</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Live Haptics & Audio Ducking Telemetry -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-sm">📳 原生马达震感（Haptics）实时映射</h2>
+            <span id="hapticEventLabel" class="font-mono text-[var(--muted-foreground)]">IDLE</span>
+          </div>
+          <div class="h-10 rounded-xl bg-[var(--secondary)] px-3 flex items-center justify-between gap-1.5" id="hapticWaveWrap">
+            <!-- 14 reactive waveform bars -->
+          </div>
+          <div class="flex items-center justify-between text-[var(--muted-foreground)] pt-1">
+            <span>Spotify 模拟电平：<strong id="duckReadout" class="text-[var(--foreground)] font-mono">关闭</strong></span>
+            <span>真机映射：<strong id="nativeHapticMap" class="text-[var(--foreground)] font-mono">Taptic / VibrationEffect</strong></span>
+          </div>
+        </div>
+
+        <!-- 4. Current Motion Spec Export Preview -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2 text-xs">
+          <div class="font-semibold text-sm">📐 当前选中动效的原生开发参数</div>
+          <div id="nativeSpecReadout" class="font-mono p-3 rounded-xl bg-[var(--secondary)] text-[var(--foreground)] leading-relaxed">
+            iOS SwiftUI: .spring(response: 0.44, dampingFraction: 0.88)<br/>
+            Android Compose: spring(dampingRatio = 0.88f, stiffness = 340f)<br/>
+            Countdown Digits: Crisp tabular-nums instant update (no roll)
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== DATA & STATE ====================
+    const PRESETS = [
+      { id: 'bag', name: 'Heavy Bag', dot: '#DC3A20', rounds: 6, work: 180, rest: 60, plan: [
+        { work: 120, rest: 45, tag: 'Warmup', dot: '#0F9D68' },
+        { work: 180, rest: 60, tag: 'Jab Only', dot: '#C7C6CB' },
+        { work: 180, rest: 60, tag: 'Heavy Bag', dot: '#C7C6CB' },
+        { work: 180, rest: 60, tag: 'Defense', dot: '#C7C6CB' },
+        { work: 180, rest: 60, tag: 'Counter', dot: '#C7C6CB' },
+        { work: 210, rest: 30, tag: 'Burnout', dot: '#DC3A20' }
+      ]},
+      { id: 'sparring', name: 'Sparring', dot: '#0F9D68', rounds: 8, work: 180, rest: 60, plan: null },
+      { id: 'shadow', name: 'Shadowbox', dot: '#2563EB', rounds: 4, work: 120, rest: 45, plan: null },
+      { id: 'muaythai', name: 'Muay Thai', dot: '#D97706', rounds: 5, work: 180, rest: 120, plan: null },
+      { id: 'pro', name: 'Pro Boxing', dot: '#181A20', rounds: 12, work: 180, rest: 60, plan: null }
+    ];
+
+    const TAG_CYCLE = ['Warmup', 'Jab Only', 'Heavy Bag', 'Combos', 'Defense', 'Counter', 'Footwork', 'Burnout'];
+
+    const PHYSICS_PRESETS = {
+      apple: {
+        name: 'Apple Crisp',
+        ease: 'cubic-bezier(0.22, 1.0, 0.36, 1)',
+        dockEase: 'cubic-bezier(0.16, 1.07, 0.28, 1)',
+        dockMs: '480ms',
+        morph: '440ms', sheet: '360ms', digit: '0ms',
+        spec: 'iOS SwiftUI: .spring(response: 0.44, dampingFraction: 0.84)\nAndroid Compose: spring(dampingRatio = 0.84f, stiffness = 360f)\nBottom Dock: Fast-in slow-out spring contraction (+76px timer space)'
+      },
+      damini: {
+        name: 'Damini Bouncy',
+        ease: 'cubic-bezier(0.18, 1.24, 0.32, 1)',
+        dockEase: 'cubic-bezier(0.14, 1.14, 0.28, 1)',
+        dockMs: '540ms',
+        morph: '500ms', sheet: '420ms', digit: '0ms',
+        spec: 'iOS SwiftUI: .spring(response: 0.48, dampingFraction: 0.72)\nAndroid Compose: spring(dampingRatio = 0.72f, stiffness = 300f)\nBottom Dock: Bouncy fast-in slow-out spring contraction (+76px timer space)'
+      },
+      snappy: {
+        name: 'Swiss Snappy',
+        ease: 'cubic-bezier(0.16, 1.04, 0.3, 1)',
+        dockEase: 'cubic-bezier(0.12, 1.05, 0.24, 1)',
+        dockMs: '360ms',
+        morph: '320ms', sheet: '280ms', digit: '0ms',
+        spec: 'iOS SwiftUI: .spring(response: 0.30, dampingFraction: 0.88)\nAndroid Compose: spring(dampingRatio = 0.88f, stiffness = 520f)\nBottom Dock: Crisp fast-in slow-out spring contraction (+76px timer space)'
+      }
+    };
+
+    const state = {
+      physics: 'apple',
+      speed: 1,
+      presetId: 'bag',
+      rounds: 6,
+      work: 180,
+      rest: 60,
+      prep: 5,
+      infinite: false,
+      customPlan: PRESETS[0].plan.map(r => ({ ...r })),
+      useCustomPlan: true,
+
+      // Runtime
+      phase: 'ready', // 'ready' | 'prep' | 'work' | 'final' | 'rest' | 'complete'
+      isPaused: false,
+      roundIdx: 0,
+      phaseDurMs: 180000,
+      remMs: 180000,
+      lastTime: 0,
+      rafId: null,
+      lastShownStr: '03:00',
+      finalTriggered: false,
+      lastPrepTick: -1,
+
+      // Settings
+      alertVol: 0.85,
+      soundStyle: 'bell',
+      ducking: true,
+      silentBypass: true,
+      warnSec: 10,
+      gloveMode: true,
+
+      // Wheel context
+      wheelTarget: null, // 'rounds' | 'work' | 'rest' | { roundIndex, field }
+      musicOn: false,
+      musicDucked: false
+    };
+
+    function getActivePlan() {
+      if (state.useCustomPlan && state.customPlan && state.customPlan.length > 0) return state.customPlan;
+      const count = state.infinite ? 1 : state.rounds;
+      return Array.from({ length: count }, (_, i) => ({
+        work: state.work,
+        rest: (!state.infinite && i === count - 1) ? 0 : state.rest,
+        tag: i === 0 ? 'Warmup' : 'Heavy Bag',
+        dot: i === 0 ? '#0F9D68' : '#C7C6CB'
+      }));
+    }
+
+    function fmtMMSS(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+    function fmtShort(sec) {
+      const s = Math.max(0, Math.round(sec));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    // ==================== VISUAL HAPTICS WAVEFORM MONITOR ====================
+    const hapticWrap = document.getElementById('hapticWaveWrap');
+    for (let i = 0; i < 16; i++) {
+      const bar = document.createElement('div');
+      bar.className = 'haptic-bar flex-1 rounded-full bg-[var(--muted-foreground)]/25';
+      bar.style.height = '6px';
+      hapticWrap.appendChild(bar);
+    }
+
+    let hapticTimeout = null;
+    function fireHaptic(type = 'selection') {
+      const configs = {
+        selection: { label: 'Selection Tick', map: 'UISelectionFeedback / CLOCK_TICK', color: '#181A20', peak: 18 },
+        medium:    { label: 'Medium Detent',  map: 'UIImpact(.medium) / PRIMITIVE_CLICK', color: '#0F9D68', peak: 26 },
+        bell:      { label: 'Heavy Bell + Tail', map: 'CoreHaptics Transient + Decay', color: '#0F9D68', peak: 34 },
+        clapper:   { label: 'Triple Warning', map: 'UINotification(.warning) ×3', color: '#D97706', peak: 32 },
+        rest:      { label: 'Double End Bell', map: 'CoreHaptics Double Pulse', color: '#2563EB', peak: 30 },
+        charge:    { label: 'Charge Heartbeat', map: 'CoreHaptics Ramp Intensity', color: '#DC3A20', peak: 22 }
+      };
+      const cfg = configs[type] || configs.selection;
+      document.getElementById('hapticEventLabel').textContent = cfg.label;
+      document.getElementById('nativeHapticMap').textContent = cfg.map;
+
+      const bars = hapticWrap.children;
+      for (let i = 0; i < bars.length; i++) {
+        const dist = Math.abs(i - 7.5) / 7.5;
+        const h = Math.max(6, Math.round(cfg.peak * (1 - dist * 0.62) * (0.7 + Math.random() * 0.45)));
+        bars[i].style.height = `${h}px`;
+        bars[i].style.backgroundColor = cfg.color;
+      }
+      clearTimeout(hapticTimeout);
+      hapticTimeout = setTimeout(() => {
+        for (let i = 0; i < bars.length; i++) {
+          bars[i].style.height = '6px';
+          bars[i].style.backgroundColor = '';
+        }
+      }, 260);
+    }
+
+    // ==================== WEB AUDIO ENGINE ====================
+    let audioCtx = null, musicGain = null, musicTimer = null, duckTimer = null, beatIdx = 0;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        musicGain = audioCtx.createGain();
+        musicGain.gain.value = 0.26;
+        musicGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const b = document.getElementById('audioBadge');
+      b.textContent = 'Web Audio 运行中';
+      b.className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-medium';
+    }
+
+    function smartDuck(ms = 1150) {
+      if (!state.musicOn || !state.ducking || !audioCtx || !musicGain) return;
+      const t = audioCtx.currentTime;
+      state.musicDucked = true;
+      musicGain.gain.cancelScheduledValues(t);
+      musicGain.gain.setTargetAtTime(0.05, t, 0.03);
+      document.getElementById('duckReadout').textContent = '⬇ Ducking (20%)';
+      clearTimeout(duckTimer);
+      duckTimer = setTimeout(() => {
+        if (!audioCtx || !musicGain) return;
+        const n = audioCtx.currentTime;
+        state.musicDucked = false;
+        musicGain.gain.cancelScheduledValues(n);
+        musicGain.gain.setTargetAtTime(0.26, n, 0.12);
+        document.getElementById('duckReadout').textContent = state.musicOn ? '▶ 100% 自动恢复' : '关闭';
+      }, ms);
+    }
+
+    function toggleSpotifySim() {
+      ensureAudio();
+      state.musicOn = !state.musicOn;
+      document.getElementById('spotifyLabel').textContent = state.musicOn ? '停止模拟 Spotify' : '⑤ 模拟 Spotify 压低';
+      document.getElementById('duckReadout').textContent = state.musicOn ? '▶ 100% 播放中' : '关闭';
+      if (state.musicOn) {
+        beatIdx = 0;
+        const bass = [55, 55, 65.4, 73.4, 55, 55, 82.4, 73.4];
+        const loop = () => {
+          if (!state.musicOn || !audioCtx) return;
+          const now = audioCtx.currentTime;
+          if (beatIdx % 2 === 0) {
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.frequency.setValueAtTime(120, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+            g.gain.setValueAtTime(0.85, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            o.connect(g); g.connect(musicGain); o.start(now); o.stop(now + 0.2);
+          }
+          const b = audioCtx.createOscillator(), bg = audioCtx.createGain(), f = audioCtx.createBiquadFilter();
+          f.type = 'lowpass'; f.frequency.value = 320;
+          b.type = 'triangle'; b.frequency.setValueAtTime(bass[beatIdx % bass.length], now);
+          bg.gain.setValueAtTime(0.42, now); bg.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+          b.connect(f); f.connect(bg); bg.connect(musicGain); b.start(now); b.stop(now + 0.24);
+          beatIdx++;
+        };
+        loop();
+        musicTimer = setInterval(loop, 260);
+      } else {
+        clearInterval(musicTimer);
+      }
+    }
+
+    function playBellTone(delay = 0) {
+      ensureAudio();
+      const now = audioCtx.currentTime + delay;
+      const v = state.alertVol;
+      if (state.soundStyle === 'buzzer') {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), lp = audioCtx.createBiquadFilter();
+        o.type = 'sawtooth'; o.frequency.value = 220; lp.type = 'lowpass'; lp.frequency.value = 1050;
+        g.gain.setValueAtTime(0.32 * v, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+        o.connect(lp); lp.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.55);
+        return;
+      }
+      if (state.soundStyle === 'clapper') {
+        playClapperSound(false);
+        return;
+      }
+      [
+        { f: 784, a: 0.42, d: 1.45 }, { f: 1582, a: 0.26, d: 1.1 },
+        { f: 2410, a: 0.20, d: 0.8 }, { f: 3190, a: 0.14, d: 0.52 }
+      ].forEach(p => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.setValueAtTime(p.f, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(p.a * v, now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0006, now + p.d);
+        o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + p.d + 0.04);
+      });
+    }
+
+    function playClapperSound(withShockwave = true) {
+      ensureAudio();
+      smartDuck(1100);
+      const v = state.alertVol;
+      [0, 0.15, 0.30].forEach(off => {
+        const now = audioCtx.currentTime + off;
+        const len = Math.floor(audioCtx.sampleRate * 0.07);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.14));
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1480; bp.Q.value = 3.2;
+        const g = audioCtx.createGain(); g.gain.value = 1.4 * v;
+        src.connect(bp); bp.connect(g); g.connect(audioCtx.destination); src.start(now);
+      });
+      if (withShockwave) {
+        triggerShockwave('#D97706');
+        fireHaptic('clapper');
+      }
+    }
+
+    function playTickSound(high = false) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = high ? 1080 : 720;
+      g.gain.setValueAtTime((high ? 0.18 : 0.065) * state.alertVol, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.045);
+    }
+
+    function triggerShockwave(color = '#0F9D68') {
+      const layer = document.getElementById('shockwaveLayer');
+      const r1 = document.createElement('div');
+      r1.className = 'shockwave-ring';
+      r1.style.borderColor = color;
+      layer.appendChild(r1);
+      setTimeout(() => r1.remove(), 800 * state.speed);
+
+      // Subtle card optical recoil
+      const card = document.getElementById('heroCard');
+      card.classList.remove('card-recoil');
+      void card.offsetWidth;
+      card.classList.add('card-recoil');
+    }
+
+    // ==================== CRISP TABULAR-NUMS DIGIT DISPLAY (NO ROLL) ====================
+    const digitSlots = ['slotM1', 'slotM2', 'slotS1', 'slotS2'];
+
+    function setRollingDigits(mmss) {
+      const chars = [mmss[0], mmss[1], mmss[3], mmss[4]];
+      chars.forEach((ch, i) => {
+        const slot = document.getElementById(digitSlots[i]);
+        const span = slot.querySelector('.digit-char');
+        if (span) {
+          span.textContent = ch;
+        } else {
+          slot.innerHTML = `<span class="digit-char">${ch}</span>`;
+        }
+      });
+      state.lastShownStr = mmss;
+    }
+
+    // ==================== TIMER ENGINE ====================
+    function startBout() {
+      ensureAudio();
+      fireHaptic('medium');
+      state.roundIdx = 0;
+      state.isPaused = false;
+      const plan = getActivePlan();
+      if (state.prep > 0) {
+        enterPhase('prep', state.prep * 1000, false);
+      } else {
+        enterPhase('work', plan[0].work * 1000, true);
+      }
+      runLoop();
+    }
+
+    function enterPhase(phase, durMs, ringStartBell = false) {
+      state.phase = phase;
+      state.phaseDurMs = durMs;
+      state.remMs = durMs;
+      state.finalTriggered = false;
+      state.lastPrepTick = -1;
+      state.lastTime = performance.now();
+
+      if (ringStartBell) {
+        smartDuck(1250);
+        playBellTone(0);
+        triggerShockwave('#0F9D68');
+        fireHaptic('bell');
+      }
+      renderStage(true);
+    }
+
+    function runLoop() {
+      cancelAnimationFrame(state.rafId);
+      state.lastTime = performance.now();
+      const tick = (now) => {
+        if (state.phase === 'ready' || state.phase === 'complete') return;
+        const dt = now - state.lastTime;
+        state.lastTime = now;
+
+        if (!state.isPaused) {
+          state.remMs = Math.max(0, state.remMs - dt);
+          const remSec = Math.ceil(state.remMs / 1000);
+          const plan = getActivePlan();
+          const cur = plan[state.roundIdx % plan.length];
+
+          // 3-2-1 prep/rest countdown ticks
+          if ((state.phase === 'prep' || state.phase === 'rest') && remSec <= 3 && remSec >= 1) {
+            if (state.lastPrepTick !== remSec) {
+              state.lastPrepTick = remSec;
+              playTickSound(true);
+              fireHaptic('selection');
+            }
+          }
+
+          // Enter Final 10s
+          if (state.phase === 'work' && state.warnSec > 0 && state.remMs <= state.warnSec * 1000 && state.remMs > 0) {
+            if (cur.work > state.warnSec && !state.finalTriggered) {
+              state.finalTriggered = true;
+              state.phase = 'final';
+              playClapperSound(true);
+              renderStage(false);
+            }
+          }
+
+          // Update rolling digits + progress bar
+          const str = fmtMMSS(state.remMs / 1000);
+          if (str !== state.lastShownStr) setRollingDigits(str, true);
+          updateProgressBar();
+
+          if (state.remMs <= 0) advancePhase(false);
+        }
+        state.rafId = requestAnimationFrame(tick);
+      };
+      state.rafId = requestAnimationFrame(tick);
+    }
+
+    function advancePhase(manual = false) {
+      const plan = getActivePlan();
+      if (state.phase === 'prep') {
+        enterPhase('work', plan[state.roundIdx % plan.length].work * 1000, true);
+        return;
+      }
+      if (state.phase === 'work' || state.phase === 'final') {
+        const isLast = !state.infinite && state.roundIdx >= plan.length - 1;
+        if (isLast) {
+          cancelAnimationFrame(state.rafId);
+          state.phase = 'complete';
+          state.remMs = 0;
+          smartDuck(1600);
+          playBellTone(0); playBellTone(0.24); playBellTone(0.48);
+          triggerShockwave('#0F9D68');
+          fireHaptic('rest');
+          renderStage(false);
+          return;
+        }
+        const restSec = plan[state.roundIdx % plan.length].rest;
+        if (!manual) {
+          smartDuck(1350);
+          playBellTone(0); playBellTone(0.24);
+          triggerShockwave('#2563EB');
+          fireHaptic('rest');
+        }
+        if (restSec > 0) {
+          enterPhase('rest', restSec * 1000, false);
+        } else {
+          state.roundIdx++;
+          enterPhase('work', plan[state.roundIdx % plan.length].work * 1000, true);
+        }
+        return;
+      }
+      if (state.phase === 'rest') {
+        state.roundIdx++;
+        enterPhase('work', plan[state.roundIdx % plan.length].work * 1000, true);
+      }
+    }
+
+    function updateProgressBar() {
+      const elapsedRatio = state.phaseDurMs > 0 ? Math.max(0, Math.min(1, 1 - state.remMs / state.phaseDurMs)) : 0;
+      const pct = Math.max(4, Math.round(elapsedRatio * 100));
+      document.getElementById('progressFill').style.width = `${pct}%`;
+    }
+
+    function resetToHome() {
+      cancelAnimationFrame(state.rafId);
+      state.phase = 'ready';
+      state.isPaused = false;
+      state.roundIdx = 0;
+      renderStage(true);
+    }
+
+    // ==================== RENDER STAGE (1:1 STITCH FIDELITY) ====================
+    function renderStage(animateDigits = false) {
+      const plan = getActivePlan();
+      const cur = plan[state.roundIdx % plan.length];
+      const isReady = state.phase === 'ready';
+      const isComplete = state.phase === 'complete';
+      const isActive = !isReady && !isComplete;
+
+      // 1. Crossfade 4 Ambient Mist Layers
+      document.getElementById('mistReady').classList.toggle('active', isReady || state.phase === 'prep' || isComplete);
+      document.getElementById('mistWork').classList.toggle('active', state.phase === 'work');
+      document.getElementById('mistFinal').classList.toggle('active', state.phase === 'final');
+      document.getElementById('mistRest').classList.toggle('active', state.phase === 'rest');
+
+      // 2. Top Header Morph
+      const readyL = document.getElementById('readyTopLeft');
+      const readyR = document.getElementById('readyTopRight');
+      const actC = document.getElementById('activeTopCenter');
+
+      readyL.classList.toggle('opacity-0', !isReady);
+      readyL.classList.toggle('-translate-y-3', !isReady);
+      readyL.classList.toggle('pointer-events-none', !isReady);
+
+      readyR.classList.toggle('opacity-0', !isReady);
+      readyR.classList.toggle('-translate-y-3', !isReady);
+      readyR.classList.toggle('pointer-events-none', !isReady);
+
+      actC.classList.toggle('opacity-0', isReady);
+      actC.classList.toggle('-translate-y-3', isReady);
+      actC.classList.toggle('pointer-events-none', isReady);
+
+      // 3. Footer Control Zone: Single unified fast-in slow-out downward spring contraction
+      document.getElementById('stageContent').classList.toggle('is-active-stage', isActive);
+      document.getElementById('bottomFooter').classList.toggle('is-active-dock', isActive);
+      document.getElementById('readyFooterZone').classList.toggle('is-hidden', !isReady);
+      document.getElementById('activeFooterZone').classList.toggle('is-active', isActive);
+
+      // 4. Card Internal Elements Morph
+      const readyPill = document.getElementById('readyStatusPill');
+      const readyDash = document.getElementById('readyDashBar');
+      const actPhasePill = document.getElementById('activePhasePill');
+      const actFooter = document.getElementById('activeCardFooter');
+
+      readyPill.classList.toggle('opacity-0', !isReady);
+      readyPill.classList.toggle('scale-90', !isReady);
+      readyPill.classList.toggle('pointer-events-none', !isReady);
+
+      readyDash.classList.toggle('opacity-0', !isReady);
+      readyDash.classList.toggle('translate-y-2', !isReady);
+      readyDash.classList.toggle('pointer-events-none', !isReady);
+
+      actPhasePill.classList.toggle('opacity-0', !isActive);
+      actPhasePill.classList.toggle('-translate-x-3', !isActive);
+
+      actFooter.classList.toggle('opacity-0', !isActive);
+      actFooter.classList.toggle('translate-y-4', !isActive);
+      actFooter.classList.toggle('pointer-events-none', !isActive);
+
+      document.getElementById('completeOverlay').classList.toggle('hidden', !isComplete);
+      document.getElementById('pausedChip').classList.toggle('hidden', !(isActive && state.isPaused));
+
+      // 5. Phase Colors & Labels (Exact Stitch Tokens)
+      const phaseColor = state.phase === 'final' ? '#D97706' : state.phase === 'rest' ? '#2563EB' : state.phase === 'prep' ? '#585E6B' : '#0F9D68';
+      document.getElementById('activeTopDot').style.backgroundColor = phaseColor;
+      document.getElementById('activePhaseDot').style.backgroundColor = phaseColor;
+      document.getElementById('activeTopRound').textContent = state.infinite
+        ? `R${String(state.roundIdx + 1).padStart(2, '0')}`
+        : `R${String((state.roundIdx % plan.length) + 1).padStart(2, '0')} / ${String(plan.length).padStart(2, '0')}`;
+
+      const tagUpper = cur.tag ? ` · ${cur.tag.toUpperCase()}` : '';
+      const phaseLabelMap = {
+        prep: `GET READY${tagUpper}`,
+        work: `WORK${tagUpper}`,
+        final: `FINAL ${state.warnSec}S${tagUpper}`,
+        rest: 'REST'
+      };
+      if (phaseLabelMap[state.phase]) {
+        document.getElementById('activePhaseText').textContent = phaseLabelMap[state.phase];
+      }
+
+      // Progress bar color & stripe (Stripe in Work/Final, Smooth solid cobalt in Rest — matches Stitch!)
+      const pFill = document.getElementById('progressFill');
+      pFill.style.backgroundColor = phaseColor;
+      pFill.classList.toggle('stripe-sheen', state.phase === 'work' || state.phase === 'final');
+      pFill.classList.toggle('paused-stripe', state.isPaused);
+      pFill.style.boxShadow = `0 1px 4px ${phaseColor}55, inset 0 1px 0 rgba(255,255,255,0.4)`;
+
+      // Pause long-press charge color matches current background phase theme
+      const holdThemeMap = {
+        work: { stroke: '#34D399', fill: 'linear-gradient(90deg, rgba(15,157,104,0.44), rgba(52,211,153,0.58))' },
+        final: { stroke: '#FBBF24', fill: 'linear-gradient(90deg, rgba(217,119,6,0.46), rgba(251,191,36,0.58))' },
+        rest: { stroke: '#60A5FA', fill: 'linear-gradient(90deg, rgba(37,99,235,0.46), rgba(96,165,250,0.58))' },
+        prep: { stroke: '#CBD5E1', fill: 'linear-gradient(90deg, rgba(148,163,184,0.36), rgba(203,213,225,0.48))' }
+      };
+      const holdTheme = holdThemeMap[state.phase] || holdThemeMap.work;
+      document.getElementById('pauseHoldRing').setAttribute('stroke', holdTheme.stroke);
+      document.getElementById('pauseHoldFill').style.background = holdTheme.fill;
+
+      // Rest NEXT preview pill
+      const restNext = document.getElementById('restNextPill');
+      if (state.phase === 'rest') {
+        const nextR = plan[(state.roundIdx + 1) % plan.length];
+        const nextTag = nextR.tag ? ` ${nextR.tag.toUpperCase()}` : '';
+        document.getElementById('restNextText').textContent = `NEXT · R${String(state.roundIdx + 2).padStart(2, '0')}${nextTag} · ${fmtShort(nextR.work)}`;
+        restNext.classList.remove('hidden');
+      } else {
+        restNext.classList.add('hidden');
+      }
+
+      // Digit scaling (larger in Active thanks to +76px freed space!), Final 10s heartbeat, Pause dim
+      const dStage = document.getElementById('digitStage');
+      dStage.style.transform = isActive ? 'scale(1.10)' : 'scale(1)';
+      dStage.classList.toggle('final-heartbeat', state.phase === 'final' && !state.isPaused);
+      dStage.classList.toggle('paused-digits', isActive && state.isPaused);
+
+      // Pause/Play/Stop morphing icon
+      syncPauseButtonIcons();
+
+      // Ready texts & parameter values
+      const preset = PRESETS.find(p => p.id === state.presetId) || PRESETS[0];
+      document.getElementById('presetLabel').textContent = preset.name;
+      document.getElementById('presetDot').style.backgroundColor = preset.dot;
+      document.getElementById('valRounds').textContent = state.infinite ? '∞' : plan.length;
+      document.getElementById('valWork').textContent = fmtShort(plan[0].work);
+      document.getElementById('valRest').textContent = fmtShort(plan[0].rest);
+      document.getElementById('readyStatusText').textContent = state.useCustomPlan && plan[0].tag
+        ? `第 1 回合 · ${plan[0].tag}` : '第 1 回合 · 就绪';
+
+      // Ready 6-dash timeline
+      const dashWrap = document.getElementById('readyDashBar');
+      const dashCount = state.infinite ? 6 : Math.min(12, plan.length);
+      dashWrap.innerHTML = '';
+      for (let i = 0; i < dashCount; i++) {
+        const s = document.createElement('span');
+        s.className = 'h-1.5 flex-1 rounded-full transition-all duration-300';
+        s.style.background = i === 0 ? '#181A20' : 'rgba(199,198,203,0.48)';
+        dashWrap.appendChild(s);
+      }
+
+      // Digits display
+      const targetStr = isReady ? fmtMMSS(plan[0].work) : (isComplete ? '00:00' : fmtMMSS(state.remMs / 1000));
+      setRollingDigits(targetStr, animateDigits);
+      if (isActive) updateProgressBar();
+
+      // Complete summary
+      if (isComplete) {
+        let tot = 0;
+        plan.forEach((r, i) => { tot += r.work + (i < plan.length - 1 ? r.rest : 0); });
+        document.getElementById('completeMeta').textContent = `${plan.length} 回合 · 总计 ${fmtMMSS(tot)}`;
+      }
+    }
+
+    // ==================== UE #5: DECOUPLED WHEEL PICKER (SCREEN _1) ====================
+    const WHEEL_H = 52;
+    let wheelOpts = [], lastWheelIdx = -1, wheelSnapT = null, progScroll = false;
+
+    function openWheel(target) {
+      ensureAudio();
+      fireHaptic('selection');
+      state.wheelTarget = target;
+      const modal = document.getElementById('wheelModal');
+      const titleEl = document.getElementById('wheelTitle');
+
+      let currentVal;
+      if (target === 'rounds') {
+        titleEl.textContent = '选择回合数';
+        wheelOpts = [];
+        for (let i = 1; i <= 20; i++) wheelOpts.push({ v: i, l: `${i} 回合` });
+        wheelOpts.push({ v: 'inf', l: '∞ 无限' });
+        currentVal = state.infinite ? 'inf' : getActivePlan().length;
+      } else if (target === 'work' || (typeof target === 'object' && target.field === 'work')) {
+        titleEl.textContent = '选择训练时长';
+        const secs = [30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 270, 300, 360];
+        wheelOpts = secs.map(s => ({ v: s, l: fmtMMSS(s) }));
+        currentVal = typeof target === 'object' ? state.customPlan[target.roundIndex].work : getActivePlan()[0].work;
+      } else {
+        titleEl.textContent = '选择休息时长';
+        const secs = [0, 15, 30, 45, 60, 75, 90, 105, 120, 150, 180];
+        wheelOpts = secs.map(s => ({ v: s, l: s === 0 ? '00:00' : fmtMMSS(s) }));
+        currentVal = typeof target === 'object' ? state.customPlan[target.roundIndex].rest : getActivePlan()[0].rest;
+      }
+
+      const scroller = document.getElementById('wheelScroller');
+      scroller.innerHTML = '';
+      wheelOpts.forEach((o, i) => {
+        const div = document.createElement('div');
+        div.className = 'wheel-row font-stitch-mono text-2xl font-semibold cursor-pointer';
+        div.textContent = o.l;
+        div.onclick = () => scroller.scrollTo({ top: i * WHEEL_H, behavior: 'smooth' });
+        scroller.appendChild(div);
+      });
+
+      let startIdx = wheelOpts.findIndex(o => o.v === currentVal);
+      if (startIdx < 0) startIdx = 0;
+      lastWheelIdx = startIdx;
+
+      modal.classList.remove('hidden');
+      document.getElementById('stageContent').classList.add('sheet-blurred');
+
+      progScroll = true;
+      scroller.scrollTop = startIdx * WHEEL_H;
+      styleWheelRows();
+      requestAnimationFrame(() => {
+        document.getElementById('wheelScrim').classList.remove('opacity-0');
+        document.getElementById('wheelDrawer').classList.remove('translate-y-full');
+      });
+      setTimeout(() => { progScroll = false; }, 90);
+    }
+
+    function closeWheel() {
+      document.getElementById('wheelScrim').classList.add('opacity-0');
+      document.getElementById('wheelDrawer').classList.add('translate-y-full');
+      document.getElementById('stageContent').classList.remove('sheet-blurred');
+      setTimeout(() => document.getElementById('wheelModal').classList.add('hidden'), 360 * state.speed);
+    }
+
+    function styleWheelRows() {
+      const scroller = document.getElementById('wheelScroller');
+      const center = scroller.scrollTop / WHEEL_H;
+      Array.from(scroller.children).forEach((el, i) => {
+        const d = Math.abs(i - center);
+        el.style.transform = `scale(${Math.max(0.76, 1.06 - d * 0.14).toFixed(3)})`;
+        el.style.opacity = Math.max(0.25, 1 - d * 0.30).toFixed(3);
+        el.style.color = d < 0.45 ? '#191C1F' : '#585E6B';
+      });
+    }
+
+    function applyWheelSelection(val) {
+      const t = state.wheelTarget;
+      if (t === 'rounds') {
+        if (val === 'inf') { state.infinite = true; state.useCustomPlan = false; }
+        else { state.infinite = false; state.rounds = Number(val); state.useCustomPlan = false; }
+      } else if (t === 'work') {
+        state.work = Number(val); state.useCustomPlan = false;
+      } else if (t === 'rest') {
+        state.rest = Number(val); state.useCustomPlan = false;
+      } else if (t && typeof t === 'object') {
+        state.useCustomPlan = true;
+        state.customPlan[t.roundIndex][t.field] = Number(val);
+        renderRoundsCards(false);
+      }
+      renderStage(true);
+    }
+
+    (function wireWheelDrag() {
+      const scroller = document.getElementById('wheelScroller');
+      let down = false, sy = 0, st = 0;
+      scroller.addEventListener('mousedown', e => { down = true; sy = e.clientY; st = scroller.scrollTop; scroller.style.scrollSnapType = 'none'; });
+      window.addEventListener('mousemove', e => { if (down) scroller.scrollTop = st - (e.clientY - sy); });
+      window.addEventListener('mouseup', () => {
+        if (!down) return; down = false; scroller.style.scrollSnapType = 'y mandatory';
+        const idx = Math.max(0, Math.min(wheelOpts.length - 1, Math.round(scroller.scrollTop / WHEEL_H)));
+        scroller.scrollTo({ top: idx * WHEEL_H, behavior: 'smooth' });
+      });
+      scroller.addEventListener('scroll', () => {
+        styleWheelRows();
+        if (progScroll) return;
+        const idx = Math.max(0, Math.min(wheelOpts.length - 1, Math.round(scroller.scrollTop / WHEEL_H)));
+        if (idx !== lastWheelIdx) {
+          lastWheelIdx = idx;
+          playTickSound(false);
+          fireHaptic('selection');
+          if (wheelOpts[idx]) applyWheelSelection(wheelOpts[idx].v);
+        }
+        clearTimeout(wheelSnapT);
+        wheelSnapT = setTimeout(() => {
+          const s = Math.max(0, Math.min(wheelOpts.length - 1, Math.round(scroller.scrollTop / WHEEL_H)));
+          if (Math.abs(scroller.scrollTop - s * WHEEL_H) > 1) scroller.scrollTo({ top: s * WHEEL_H, behavior: 'smooth' });
+        }, 100);
+      }, { passive: true });
+    })();
+
+    // ==================== UE #6: DUAL-ACTION PAUSE (TAP = PAUSE/RESUME, HOLD 0.8s = END & RESET) ====================
+    const PAUSE_TAP_DEADZONE_MS = 135;
+    const PAUSE_HOLD_TOTAL_MS = 800;
+    const pauseHold = {
+      pointerId: null,
+      rafId: null,
+      t0: 0,
+      engaged: false,
+      completed: false
+    };
+
+    function syncPauseButtonIcons() {
+      const pIcon = document.getElementById('iconPauseSvg');
+      const rIcon = document.getElementById('iconPlaySvg');
+      const sIcon = document.getElementById('iconStopSvg');
+      if (!pIcon || !rIcon || !sIcon) return;
+
+      const showStop = pauseHold.engaged;
+      const showPause = !showStop && !state.isPaused;
+      const showPlay = !showStop && state.isPaused;
+
+      pIcon.classList.toggle('opacity-0', !showPause);
+      pIcon.classList.toggle('scale-50', !showPause);
+      rIcon.classList.toggle('opacity-0', !showPlay);
+      rIcon.classList.toggle('scale-50', !showPlay);
+      sIcon.classList.toggle('opacity-0', !showStop);
+      sIcon.classList.toggle('scale-50', !showStop);
+    }
+
+    function resetPauseHoldVisuals(elastic = true) {
+      const btn = document.getElementById('btnPause');
+      const ring = document.getElementById('pauseHoldRing');
+      const fill = document.getElementById('pauseHoldFill');
+      if (!btn || !ring || !fill) return;
+
+      btn.style.transition = elastic ? 'transform 220ms cubic-bezier(0.22, 1.2, 0.36, 1)' : '';
+      btn.style.transform = 'scale(1)';
+
+      if (elastic) {
+        ring.style.transition = 'stroke-dashoffset 260ms cubic-bezier(0.22, 1.2, 0.36, 1)';
+        fill.style.transition = 'transform 260ms cubic-bezier(0.22, 1.2, 0.36, 1)';
+      } else {
+        ring.style.transition = '';
+        fill.style.transition = '';
+      }
+      ring.style.strokeDashoffset = '100';
+      fill.style.transform = 'scaleX(0)';
+      setTimeout(() => {
+        btn.style.transition = '';
+        ring.style.transition = '';
+        fill.style.transition = '';
+      }, 280);
+    }
+
+    function onPausePointerDown(e) {
+      if (state.phase === 'ready' || state.phase === 'complete') return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (pauseHold.pointerId !== null) return;
+
+      e.preventDefault();
+      ensureAudio();
+
+      const btn = document.getElementById('btnPause');
+      const ring = document.getElementById('pauseHoldRing');
+      const fill = document.getElementById('pauseHoldFill');
+
+      pauseHold.pointerId = e.pointerId;
+      pauseHold.t0 = performance.now();
+      pauseHold.engaged = false;
+      pauseHold.completed = false;
+
+      if (btn.setPointerCapture) {
+        try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+
+      ring.style.transition = '';
+      fill.style.transition = '';
+      btn.style.transition = 'transform 90ms cubic-bezier(0.2, 0, 0, 1)';
+      btn.style.transform = 'scale(0.96)';
+
+      let lastBeat = 0;
+      const chargeDur = PAUSE_HOLD_TOTAL_MS - PAUSE_TAP_DEADZONE_MS;
+
+      const step = (now) => {
+        if (pauseHold.pointerId !== e.pointerId) return;
+        const el = now - pauseHold.t0;
+
+        if (el >= PAUSE_TAP_DEADZONE_MS) {
+          if (!pauseHold.engaged) {
+            pauseHold.engaged = true;
+            syncPauseButtonIcons();
+          }
+          const p = Math.min(1, (el - PAUSE_TAP_DEADZONE_MS) / chargeDur);
+          ring.style.strokeDashoffset = String((100 * (1 - p)).toFixed(2));
+          fill.style.transform = `scaleX(${p.toFixed(3)})`;
+          btn.style.transition = '';
+          btn.style.transform = `scale(${(0.96 - p * 0.03).toFixed(4)})`;
+
+          if (el - lastBeat > 220 - p * 140) {
+            lastBeat = el;
+            playTickSound(p > 0.65);
+            fireHaptic('charge');
+          }
+
+          if (p >= 1) {
+            pauseHold.completed = true;
+            pauseHold.pointerId = null;
+            pauseHold.engaged = false;
+            cancelAnimationFrame(pauseHold.rafId);
+            resetPauseHoldVisuals(false);
+            fireHaptic('medium');
+            playTickSound(true);
+            resetToHome();
+            return;
+          }
+        }
+        pauseHold.rafId = requestAnimationFrame(step);
+      };
+      pauseHold.rafId = requestAnimationFrame(step);
+    }
+
+    function onPausePointerUp(e) {
+      if (pauseHold.pointerId !== e.pointerId) return;
+      const wasEngaged = pauseHold.engaged;
+      const wasCompleted = pauseHold.completed;
+
+      pauseHold.pointerId = null;
+      pauseHold.engaged = false;
+      cancelAnimationFrame(pauseHold.rafId);
+
+      const btn = document.getElementById('btnPause');
+      if (btn.releasePointerCapture) {
+        try { btn.releasePointerCapture(e.pointerId); } catch (_) {}
+      }
+
+      if (wasCompleted) return;
+
+      resetPauseHoldVisuals(true);
+      if (!wasEngaged) {
+        // Short tap: toggle Pause / Resume immediately
+        ensureAudio();
+        fireHaptic('medium');
+        playTickSound(false);
+        state.isPaused = !state.isPaused;
+        renderStage(false);
+      } else {
+        // Released mid-hold: spring back without toggling pause
+        syncPauseButtonIcons();
+      }
+    }
+
+    function onPausePointerCancel(e) {
+      if (pauseHold.pointerId !== e.pointerId) return;
+      pauseHold.pointerId = null;
+      pauseHold.engaged = false;
+      cancelAnimationFrame(pauseHold.rafId);
+      resetPauseHoldVisuals(true);
+      syncPauseButtonIcons();
+    }
+
+    // ==================== SCREENS _2 (SETTINGS) & _3 (PER-ROUND CASCADE) ====================
+    function openSettings() {
+      fireHaptic('selection');
+      syncSettingsUI();
+      document.getElementById('settingsModal').classList.remove('hidden');
+      requestAnimationFrame(() => document.getElementById('settingsDrawer').classList.remove('translate-y-full'));
+    }
+    function closeSettings() {
+      document.getElementById('settingsDrawer').classList.add('translate-y-full');
+      setTimeout(() => document.getElementById('settingsModal').classList.add('hidden'), 420 * state.speed);
+    }
+
+    function openRoundsPlan() {
+      fireHaptic('selection');
+      if (!state.customPlan || state.customPlan.length === 0) {
+        state.customPlan = getActivePlan().map(r => ({ ...r }));
+      }
+      state.useCustomPlan = true;
+      renderRoundsCards(true);
+      document.getElementById('roundsModal').classList.remove('hidden');
+      requestAnimationFrame(() => document.getElementById('roundsDrawer').classList.remove('translate-x-full'));
+    }
+    function closeRoundsPlan(toHome = false) {
+      document.getElementById('roundsDrawer').classList.add('translate-x-full');
+      setTimeout(() => {
+        document.getElementById('roundsModal').classList.add('hidden');
+        if (toHome) closeSettings();
+      }, 420 * state.speed);
+    }
+
+    function renderRoundsCards(animateCascade = true) {
+      const wrap = document.getElementById('roundsCardContainer');
+      wrap.innerHTML = '';
+      let tot = 0;
+      state.customPlan.forEach((r, i) => { tot += r.work + (i < state.customPlan.length - 1 ? r.rest : 0); });
+      document.getElementById('roundsSummaryLeft').textContent = `共 ${state.customPlan.length} 回合 · 独立训练/休息与主题`;
+      document.getElementById('roundsSummaryTotal').textContent = `总计 ${fmtMMSS(tot)}`;
+
+      state.customPlan.forEach((r, idx) => {
+        const card = document.createElement('article');
+        card.className = `stitch-pill rounded-[24px] p-4 flex flex-col gap-3 ${animateCascade ? 'cascade-card' : ''}`;
+        if (animateCascade) card.style.animationDelay = `${idx * 42 * state.speed}ms`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="inline-flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-[#181A20] text-white font-stitch-mono text-xs font-semibold">R${idx + 1}</span>
+              <button data-tag-idx="${idx}" class="tag-cycle-btn stitch-tactile-btn inline-flex items-center gap-1.5 rounded-full bg-[#F2F4F8] px-3 py-1 text-xs font-semibold text-[#191C1F] border border-[#C7C6CB]/35">
+                <span>${r.tag}</span>
+                <svg class="w-3.5 h-3.5 text-[#585E6B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
+            </div>
+            <span class="w-2 h-2 rounded-full" style="background:${r.dot || '#C7C6CB'}"></span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-edit-round="${idx}" data-field="work" class="round-dur-btn stitch-tactile-btn flex items-center justify-between rounded-2xl bg-[#F2F4F8]/90 px-3.5 py-2.5 border border-[#C7C6CB]/30">
+              <span class="text-xs font-medium text-[#585E6B]">训练</span>
+              <span class="font-stitch-mono text-sm font-semibold text-[#191C1F]">${fmtMMSS(r.work)}</span>
+            </button>
+            <button data-edit-round="${idx}" data-field="rest" class="round-dur-btn stitch-tactile-btn flex items-center justify-between rounded-2xl bg-[#F2F4F8]/90 px-3.5 py-2.5 border border-[#C7C6CB]/30">
+              <span class="text-xs font-medium text-[#585E6B]">休息</span>
+              <span class="font-stitch-mono text-sm font-semibold text-[#191C1F]">${fmtMMSS(r.rest)}</span>
+            </button>
+          </div>
+        `;
+        wrap.appendChild(card);
+      });
+
+      wrap.querySelectorAll('.tag-cycle-btn').forEach(b => {
+        b.onclick = () => {
+          ensureAudio(); playTickSound(false); fireHaptic('selection');
+          const idx = Number(b.dataset.tagIdx);
+          const curI = TAG_CYCLE.indexOf(state.customPlan[idx].tag);
+          state.customPlan[idx].tag = TAG_CYCLE[(curI + 1) % TAG_CYCLE.length];
+          renderRoundsCards(false);
+          renderStage(false);
+        };
+      });
+      wrap.querySelectorAll('.round-dur-btn').forEach(b => {
+        b.onclick = () => openWheel({ roundIndex: Number(b.dataset.editRound), field: b.dataset.field });
+      });
+    }
+
+    function syncSettingsUI() {
+      const plan = getActivePlan();
+      document.getElementById('settingsPlanSub').textContent = state.useCustomPlan
+        ? `已启用 · ${plan.length} 回合独立时长与主题`
+        : `当前统一时长 · ${plan.length} 回合（点此定制）`;
+      document.getElementById('prepReadout').textContent = state.prep === 0 ? '关闭' : `${state.prep}s`;
+      document.querySelectorAll('.prep-chip').forEach(b => {
+        const act = Number(b.dataset.prep) === state.prep;
+        b.style.background = act ? '#181A20' : 'transparent';
+        b.style.color = act ? '#FFFFFF' : '#585E6B';
+        b.style.boxShadow = act ? '0 4px 10px -2px rgba(24,26,32,0.28)' : 'none';
+      });
+      document.getElementById('volReadout').textContent = `${Math.round(state.alertVol * 100)}%`;
+      document.getElementById('volSlider').value = Math.round(state.alertVol * 100);
+      document.querySelectorAll('.snd-chip').forEach(b => {
+        const act = b.dataset.sound === state.soundStyle;
+        b.style.background = act ? '#181A20' : '#F2F4F8';
+        b.style.color = act ? '#FFFFFF' : '#585E6B';
+      });
+      document.getElementById('btnWarnCycle').textContent = state.warnSec === 0 ? '关闭' : `${state.warnSec}s`;
+    }
+
+    function renderPresetPopover() {
+      const wrap = document.getElementById('presetListWrap');
+      wrap.innerHTML = '';
+      PRESETS.forEach(p => {
+        const act = p.id === state.presetId;
+        const btn = document.createElement('button');
+        btn.className = `w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${act ? 'bg-[#F2F4F8] text-[#191C1F]' : 'text-[#46464B] hover:bg-[#F2F4F8]/70'}`;
+        btn.innerHTML = `<span class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full" style="background:${p.dot}"></span>${p.name}</span><span class="font-stitch-mono text-[#585E6B]">${p.rounds}×${fmtShort(p.work)}</span>`;
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          ensureAudio(); playTickSound(false); fireHaptic('selection');
+          state.presetId = p.id;
+          state.rounds = p.rounds; state.work = p.work; state.rest = p.rest; state.infinite = false;
+          state.useCustomPlan = !!p.plan;
+          state.customPlan = p.plan ? p.plan.map(r => ({ ...r })) : null;
+          closePresetPopover();
+          renderStage(true);
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function togglePresetPopover(e) {
+      e.stopPropagation();
+      const menu = document.getElementById('presetMenu');
+      const chev = document.getElementById('presetChevron');
+      if (menu.classList.contains('hidden')) {
+        renderPresetPopover();
+        menu.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          menu.classList.remove('opacity-0', 'scale-95');
+          chev.style.transform = 'rotate(180deg)';
+        });
+      } else {
+        closePresetPopover();
+      }
+    }
+    function closePresetPopover() {
+      const menu = document.getElementById('presetMenu');
+      const chev = document.getElementById('presetChevron');
+      menu.classList.add('opacity-0', 'scale-95');
+      chev.style.transform = 'rotate(0deg)';
+      setTimeout(() => menu.classList.add('hidden'), 180);
+    }
+
+    // ==================== UE MOTION TUNER CONTROLS ====================
+    function applyPhysics(key) {
+      state.physics = key;
+      const p = PHYSICS_PRESETS[key];
+      const root = document.getElementById('motionRoot');
+      root.style.setProperty('--spring-ease', p.ease);
+      root.style.setProperty('--dock-spring', p.dockEase);
+      root.style.setProperty('--dock-ms', `calc(${p.dockMs} * var(--speed))`);
+      root.style.setProperty('--morph-ms', `calc(${p.morph} * var(--speed))`);
+      root.style.setProperty('--sheet-ms', `calc(${p.sheet} * var(--speed))`);
+      root.style.setProperty('--digit-ms', `calc(${p.digit} * var(--speed))`);
+      document.getElementById('activePhysicsBadge').textContent = p.name;
+      document.getElementById('nativeSpecReadout').innerHTML = p.spec.replace(/\n/g, '<br/>');
+
+      document.querySelectorAll('.phys-btn').forEach(b => {
+        const act = b.dataset.physics === key;
+        b.className = `phys-btn p-2.5 rounded-xl border text-left transition ${
+          act ? 'border-[var(--foreground)] bg-[var(--secondary)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)]/60'
+        }`;
+      });
+    }
+
+    function applySpeed(mult) {
+      state.speed = mult;
+      document.getElementById('motionRoot').style.setProperty('--speed', String(mult));
+      document.querySelectorAll('.speed-btn').forEach(b => {
+        const act = Number(b.dataset.speed) === mult;
+        b.className = `speed-btn px-2.5 py-1 rounded-lg font-semibold transition ${
+          act ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+        }`;
+      });
+    }
+
+    // ==================== EVENT WIRING ====================
+    document.getElementById('btnPreset').onclick = togglePresetPopover;
+    document.addEventListener('click', closePresetPopover);
+    document.getElementById('btnSettings').onclick = openSettings;
+    document.getElementById('btnCloseSettings').onclick = closeSettings;
+    document.getElementById('btnOpenRoundsPlan').onclick = openRoundsPlan;
+    document.getElementById('btnRoundsBack').onclick = () => closeRoundsPlan(false);
+    document.getElementById('btnRoundsSave').onclick = () => { fireHaptic('medium'); renderStage(true); closeRoundsPlan(true); };
+
+    document.querySelectorAll('.wheel-trigger').forEach(b => {
+      b.onclick = () => openWheel(b.dataset.wheel);
+    });
+    document.getElementById('btnWheelDone').onclick = () => { fireHaptic('medium'); closeWheel(); };
+    document.getElementById('wheelScrim').onclick = closeWheel;
+
+    document.getElementById('btnStart').onclick = startBout;
+
+    const pauseBtn = document.getElementById('btnPause');
+    pauseBtn.addEventListener('pointerdown', onPausePointerDown);
+    pauseBtn.addEventListener('pointerup', onPausePointerUp);
+    pauseBtn.addEventListener('pointercancel', onPausePointerCancel);
+    pauseBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+    document.getElementById('heroCard').onclick = () => {
+      if (state.phase !== 'ready' && state.phase !== 'complete' && state.gloveMode) {
+        ensureAudio(); fireHaptic('medium'); playTickSound(false);
+        state.isPaused = !state.isPaused;
+        renderStage(false);
+      }
+    };
+    document.getElementById('btnRedo').onclick = () => {
+      ensureAudio(); fireHaptic('medium');
+      const cur = getActivePlan()[state.roundIdx % getActivePlan().length];
+      state.isPaused = false;
+      if (state.phase === 'rest') enterPhase('rest', cur.rest * 1000, false);
+      else enterPhase('work', cur.work * 1000, true);
+    };
+    document.getElementById('btnSkip').onclick = () => { ensureAudio(); fireHaptic('selection'); advancePhase(true); };
+    document.getElementById('btnDoneHome').onclick = resetToHome;
+    document.getElementById('btnRepeatAll').onclick = startBout;
+
+    // Settings Controls
+    document.querySelectorAll('.prep-chip').forEach(b => {
+      b.onclick = () => { ensureAudio(); playTickSound(false); fireHaptic('selection'); state.prep = Number(b.dataset.prep); syncSettingsUI(); };
+    });
+    document.getElementById('volSlider').oninput = e => {
+      state.alertVol = Number(e.target.value) / 100;
+      document.getElementById('volReadout').textContent = `${e.target.value}%`;
+    };
+    document.getElementById('btnPreviewBell').onclick = () => { smartDuck(1100); playBellTone(0); fireHaptic('bell'); };
+    document.querySelectorAll('.snd-chip').forEach(b => {
+      b.onclick = () => { state.soundStyle = b.dataset.sound; syncSettingsUI(); playBellTone(0); fireHaptic('bell'); };
+    });
+    document.getElementById('btnWarnCycle').onclick = () => {
+      const seq = [10, 30, 0];
+      state.warnSec = seq[(seq.indexOf(state.warnSec) + 1) % seq.length];
+      syncSettingsUI(); fireHaptic('selection');
+    };
+    document.querySelectorAll('.ios-switch').forEach(sw => {
+      sw.onclick = () => {
+        const k = sw.dataset.toggle;
+        state[k] = !state[k];
+        sw.style.backgroundColor = state[k] ? '#181A20' : '#D8DADE';
+        sw.querySelector('.switch-knob').style.transform = state[k] ? 'translateX(20px)' : 'translateX(0px)';
+        fireHaptic('selection');
+      };
+    });
+
+    // Right-hand UE Tuner & Quick Demos
+    document.querySelectorAll('.speed-btn').forEach(b => b.onclick = () => applySpeed(Number(b.dataset.speed)));
+    document.querySelectorAll('.phys-btn').forEach(b => b.onclick = () => { applyPhysics(b.dataset.physics); fireHaptic('selection'); });
+
+    document.getElementById('demoMorphStart').onclick = () => {
+      if (state.phase !== 'ready') resetToHome();
+      setTimeout(() => {
+        ensureAudio();
+        state.roundIdx = 0; state.isPaused = false;
+        enterPhase('work', getActivePlan()[0].work * 1000, true);
+        runLoop();
+      }, state.phase === 'ready' ? 10 : 280);
+    };
+    document.getElementById('demoJumpFinal').onclick = () => {
+      ensureAudio();
+      if (state.phase === 'ready' || state.phase === 'complete') {
+        state.roundIdx = 0; state.isPaused = false;
+        enterPhase('work', getActivePlan()[0].work * 1000, false);
+        runLoop();
+      }
+      state.phase = 'work';
+      state.remMs = (state.warnSec || 10) * 1000 + 1800;
+      state.finalTriggered = false;
+      renderStage(true);
+    };
+    document.getElementById('demoJumpRest').onclick = () => {
+      ensureAudio();
+      state.isPaused = false;
+      const cur = getActivePlan()[state.roundIdx % getActivePlan().length];
+      smartDuck(1300); playBellTone(0); playBellTone(0.24); triggerShockwave('#2563EB'); fireHaptic('rest');
+      enterPhase('rest', (cur.rest || 45) * 1000, false);
+      runLoop();
+    };
+    document.getElementById('demoShockwave').onclick = () => {
+      smartDuck(1200); playBellTone(0);
+      const c = state.phase === 'final' ? '#D97706' : state.phase === 'rest' ? '#2563EB' : '#0F9D68';
+      triggerShockwave(c); fireHaptic('bell');
+    };
+    document.getElementById('demoSpotify').onclick = toggleSpotifySim;
+    document.getElementById('demoStagger').onclick = () => {
+      openSettings();
+      setTimeout(openRoundsPlan, 260 * state.speed);
+    };
+
+    // Boot
+    applySpeed(1);
+    applyPhysics('apple');
+    renderStage(false);
+  </script>
+</body>
+</html>
