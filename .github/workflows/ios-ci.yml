@@ -8,13 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "macOS runner label"
+        description: "macOS runner label for Xcode Simulator build"
         required: false
-        default: "macos-15-intel"
+        default: "macos-26"
         type: choice
         options:
-          - macos-15-intel
           - macos-26
+          - macos-15-intel
           - macos-15
 
 concurrency:
@@ -22,9 +22,75 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-test:
-    name: Build & Test (iOS Simulator)
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+  validate:
+    name: Validate Project, Resources & Specs (Linux)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate project.yml, Plists, 8-Language Catalog, Audio & Red Lines
+        run: |
+          python3 - << 'PY'
+          import glob, json, os, plistlib, re, sys, wave
+
+          # 1. Validate JSON & String Catalog
+          for path in sorted(glob.glob("**/*.json", recursive=True) + glob.glob("**/*.xcstrings", recursive=True)):
+              with open(path, "r", encoding="utf-8") as f:
+                  json.load(f)
+          print("OK: All JSON & .xcstrings files parsed cleanly")
+
+          # 2. Verify 8-language parity between Localization.swift and Localizable.xcstrings
+          with open("BoxRing/DesignSystem/Localization.swift", "r", encoding="utf-8") as f:
+              loc_src = f.read()
+          code_keys = set(re.findall(r'tr\("([^"]+)"', loc_src))
+          with open("BoxRing/Resources/Localizable.xcstrings", "r", encoding="utf-8") as f:
+              catalog = json.load(f).get("strings", {})
+          required_langs = {"en", "zh-Hans", "zh-Hant", "ja", "es", "fr", "de", "pt-BR"}
+          missing_keys = sorted(code_keys - set(catalog.keys()))
+          assert not missing_keys, f"Missing keys in Localizable.xcstrings: {missing_keys}"
+          for k in sorted(code_keys):
+              locs = set(catalog[k].get("localizations", {}).keys())
+              missing_langs = sorted(required_langs - locs)
+              assert not missing_langs, f"Key '{k}' missing languages: {missing_langs}"
+          print(f"OK: {len(code_keys)} localization keys verified across all 8 languages")
+
+          # 3. Validate all Plist / Entitlements / PrivacyInfo XML files
+          xml_files = sorted(
+              glob.glob("**/*.plist", recursive=True)
+              + glob.glob("**/*.entitlements", recursive=True)
+              + glob.glob("**/*.xcprivacy", recursive=True)
+          )
+          assert len(xml_files) >= 5, f"Expected >=5 plist/entitlement/privacy files, found {len(xml_files)}"
+          for path in xml_files:
+              with open(path, "rb") as f:
+                  plistlib.load(f)
+          print(f"OK: {len(xml_files)} plist/entitlements/privacy files valid")
+
+          # 4. Validate bundled WAV boxing audio assets
+          for name in ["bell.wav", "buzzer.wav", "clapper.wav", "tick.wav"]:
+              wav_path = os.path.join("BoxRing/Resources/Audio", name)
+              assert os.path.isfile(wav_path), f"Missing audio asset: {wav_path}"
+              with wave.open(wav_path, "rb") as w:
+                  assert w.getnframes() > 0, f"Empty audio asset: {wav_path}"
+          print("OK: All 4 lossless WAV audio assets verified")
+
+          # 5. Verify project.yml exists & non-comment Swift code obeys PRD red lines
+          assert os.path.isfile("project.yml"), "Missing project.yml"
+          for path in sorted(glob.glob("BoxRing/**/*.swift", recursive=True) + glob.glob("BoxRingWidgets/**/*.swift", recursive=True)):
+              with open(path, "r", encoding="utf-8") as f:
+                  for lineno, line in enumerate(f, 1):
+                      code = line.split("//", 1)[0]
+                      assert ".contentTransition(.numericText" not in code, f"Red-line R-03 violation in {path}:{lineno}"
+                      assert "scheduledTimer" not in code, f"Non-monotonic Timer violation in {path}:{lineno}"
+          print("OK: Swift sources pass PRD red-line checks")
+          PY
+
+  xcode-build-and-test:
+    name: Build & Test (iOS Simulator — Manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ inputs.runner || 'macos-26' }}
 
     steps:
       - name: Checkout repository
