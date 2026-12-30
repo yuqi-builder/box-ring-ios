@@ -25,6 +25,20 @@
 | [docs/design-reference/motion-lab.html](./docs/design-reference/motion-lab.html) | **1:1 交互动效实验室**：在本地浏览器直接打开，支持 `0.5× / 0.25×` 慢放逐帧对照全部动效与手感 |
 | [docs/design-reference/screens/](./docs/design-reference/screens/) | **Stitch 7 屏视觉基准图**：7 个核心画面的高清参考截图 |
 
+## 本地构建与运行（Build & Run）
+
+需要 macOS 15+ 与 Xcode 16+（支持 iOS 17.0+、ActivityKit 灵动岛与 CoreHaptics）：
+
+```bash
+brew install xcodegen && xcodegen generate && open BoxRing.xcodeproj
+```
+
+命令行运行单元测试（iOS Simulator）：
+
+```bash
+xcodebuild -project BoxRing.xcodeproj -scheme BoxRing -destination 'platform=iOS Simulator,name=iPhone 16' test
+```
+
 ## 关联仓库
 - **Android 原生版（Jetpack Compose）**：https://github.com/yuqi-builder/box-ring-android
 
@@ -32,5 +46,5 @@
 - [x] 全球竞品调研与核心痛点梳理
 - [x] 7 屏柔光磨砂视觉定稿与可交互 UE 动效实验室定版
 - [x] 产品、设计、动效与 iOS 原生架构规范归档
-- [ ] iOS SwiftUI 原生工程落地与真机 120Hz 调优
-- [ ] App Store 全球 8 语言上架发布
+- [x] iOS SwiftUI 原生工程落地（7 屏 UI + 单调时钟状态机 + Smart Ducking 声学引擎 + CoreHaptics + Live Activity & AppIntents + 8 语言本地化 + 单元测试）
+- [ ] 真机 120Hz 调优与 App Store 全球 8 语言上架发布
